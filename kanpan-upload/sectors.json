@@ -1,0 +1,2287 @@
+{
+  "generated_at": "2026-08-06T16:52:59+0800",
+  "count": 454,
+  "category_counts": {
+    "其他": 182,
+    "科技板块": 58,
+    "银行板块": 44,
+    "AI板块": 41,
+    "医疗板块": 41,
+    "智能板块": 35,
+    "消费板块": 27,
+    "餐饮板块": 16,
+    "旅游板块": 10
+  },
+  "sectors": {
+    "usAAPL": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Manufacturing"
+    },
+    "usNVDA": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usTSLA": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Auto Manufacturing"
+    },
+    "usMSFT": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usGOOG": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Programming Data Processing"
+    },
+    "usAMZN": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Catalog/Specialty Distribution"
+    },
+    "usMETA": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Programming Data Processing"
+    },
+    "usTSM": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usCKHUY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usSKHY": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usTCBI": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usCSCO": {
+      "category": "AI板块",
+      "sector": "Telecommunications",
+      "industry": "Computer Communications Equipment"
+    },
+    "usINTC": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usABBV": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usBAC": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usCOST": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Department/Specialty Retail Stores"
+    },
+    "usAMAT": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usCVX": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Integrated oil Companies"
+    },
+    "usKO": {
+      "category": "餐饮板块",
+      "sector": "Consumer Staples",
+      "industry": "Beverages (Production/Distribution)"
+    },
+    "usUNH": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Medical Specialities"
+    },
+    "usCAT": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Construction/Ag Equipment/Trucks"
+    },
+    "usORCL": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usGE": {
+      "category": "其他",
+      "sector": "Technology",
+      "industry": "Consumer Electronics/Appliances"
+    },
+    "usLRCX": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usHSBC": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Savings Institutions"
+    },
+    "usHBCYF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usRHHBY": {
+      "category": "医疗板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usIDCBY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usPG": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Package Goods/Cosmetics"
+    },
+    "usHD": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "RETAIL: Building Materials"
+    },
+    "usMS": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Investment Bankers/Brokers/Service"
+    },
+    "usMRK": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usCICHY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usGS": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Investment Bankers/Brokers/Service"
+    },
+    "usNFLX": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Consumer Electronics/Video Chains"
+    },
+    "usPM": {
+      "category": "其他",
+      "sector": "Health Care",
+      "industry": " Medicinal Chemicals and Botanical Products "
+    },
+    "usNVS": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usPLTR": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usBABA": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usRY": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usRTX": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Aerospace"
+    },
+    "usACGBY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usBABAF": {
+      "category": "科技板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usPANW": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Computer peripheral equipment"
+    },
+    "usLVMUY": {
+      "category": "消费板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usGEV": {
+      "category": "消费板块",
+      "sector": "Technology",
+      "industry": "Consumer Electronics/Appliances"
+    },
+    "usAZN": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usDELL": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Manufacturing"
+    },
+    "usWFC": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usNSRGY": {
+      "category": "餐饮板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usARM": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usSHEL": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usMUFG": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usTXN": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usSIEGY": {
+      "category": "智能板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usRYDAF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usMBFJF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usKLAC": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Electronic Components"
+    },
+    "usLRLCY": {
+      "category": "消费板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usANET": {
+      "category": "AI板块",
+      "sector": "Telecommunications",
+      "industry": "Computer Communications Equipment"
+    },
+    "usAXP": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Finance: Consumer Services"
+    },
+    "usBACHY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usTM": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Auto Manufacturing"
+    },
+    "usTOYOF": {
+      "category": "智能板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usC": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usLIN": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Major Chemicals"
+    },
+    "usBHP": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Coal Mining"
+    },
+    "usTMO": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usSAPGF": {
+      "category": "科技板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usSAP": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usIBM": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Manufacturing"
+    },
+    "usNVO": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usAMGN": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Biological Products (No Diagnostic Substances)"
+    },
+    "usNONOF": {
+      "category": "医疗板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usSAN": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usTD": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usAPH": {
+      "category": "其他",
+      "sector": "Technology",
+      "industry": "Electrical Products"
+    },
+    "usVZ": {
+      "category": "科技板块",
+      "sector": "Telecommunications",
+      "industry": "Telecommunications Equipment"
+    },
+    "usTTE": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usBCDRF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usCRWD": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usSTX": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Electronic Components"
+    },
+    "usMCD": {
+      "category": "餐饮板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Restaurants"
+    },
+    "usPEP": {
+      "category": "餐饮板块",
+      "sector": "Consumer Staples",
+      "industry": "Beverages (Production/Distribution)"
+    },
+    "usSBGSY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usWDC": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Electronic Components"
+    },
+    "usTMUS": {
+      "category": "科技板块",
+      "sector": "Telecommunications",
+      "industry": "Telecommunications Equipment"
+    },
+    "usHESAY": {
+      "category": "消费板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usEADSY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usSCHW": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Investment Bankers/Brokers/Service"
+    },
+    "usABT": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usNEE": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Electric Utilities: Central"
+    },
+    "usSNDK": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Electronic Components"
+    },
+    "usADI": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usSFTBY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usTJX": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Clothing/Shoe/Accessory Stores"
+    },
+    "usUNP": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Railroads"
+    },
+    "usBA": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Aerospace"
+    },
+    "usBUD": {
+      "category": "餐饮板块",
+      "sector": "Consumer Staples",
+      "industry": "Beverages (Production/Distribution)"
+    },
+    "usBUDFF": {
+      "category": "餐饮板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usBLK": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Investment Bankers/Brokers/Service"
+    },
+    "usWELL": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Real Estate Investment Trusts"
+    },
+    "usMRVL": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usDIS": {
+      "category": "旅游板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Services-Misc. Amusement & Recreation"
+    },
+    "usSMFG": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usRYCEY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usCIHKY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usGILD": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Biological Products (No Diagnostic Substances)"
+    },
+    "usUBS": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usETN": {
+      "category": "其他",
+      "sector": "Technology",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usDE": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usSMFNF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usT": {
+      "category": "科技板块",
+      "sector": "Telecommunications",
+      "industry": "Telecommunications Equipment"
+    },
+    "usRIO": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Metal Mining"
+    },
+    "usQCOM": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Radio And Television Broadcasting And Communications Equipment"
+    },
+    "usBBVA": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usSCCO": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Metal Mining"
+    },
+    "usTOELY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usSHOP": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usCRM": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usFRCOF": {
+      "category": "消费板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usFRCOY": {
+      "category": "消费板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usBKNG": {
+      "category": "旅游板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Transportation Services"
+    },
+    "usDTEGY": {
+      "category": "科技板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usCOP": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Integrated oil Companies"
+    },
+    "usHTHIY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usUBER": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usATEYY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usPFE": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usCFRUY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usBNPQY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usDHR": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usSONY": {
+      "category": "智能板块",
+      "sector": "Consumer Staples",
+      "industry": "Consumer Electronics/Appliances"
+    },
+    "usUL": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Package Goods/Cosmetics"
+    },
+    "usSNEJF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usUNLYF": {
+      "category": "消费板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usCB": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Property-Casualty Insurers"
+    },
+    "usPNGAY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usPLD": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Real Estate Investment Trusts"
+    },
+    "usLMT": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Military/Government/Technical"
+    },
+    "usBMY": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usCVS": {
+      "category": "医疗板块",
+      "sector": "Consumer Staples",
+      "industry": "Retail-Drug Stores and Proprietary Stores"
+    },
+    "usAPP": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Programming Data Processing"
+    },
+    "usISNPY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usBTI": {
+      "category": "其他",
+      "sector": "Health Care",
+      "industry": " Medicinal Chemicals and Botanical Products "
+    },
+    "usBTAFF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usCOF": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usMFG": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usISRG": {
+      "category": "其他",
+      "sector": "Health Care",
+      "industry": "Industrial Specialties"
+    },
+    "usPDD": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usBMO": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usMZHOF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usGLW": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Telecommunications Equipment"
+    },
+    "usPBR": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usSYK": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Medical/Dental Instruments"
+    },
+    "usPH": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Metal Fabrications"
+    },
+    "usPGR": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Property-Casualty Insurers"
+    },
+    "usHDB": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usKYCCF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usSPGI": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Finance: Consumer Services"
+    },
+    "usVRTX": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usSBUX": {
+      "category": "餐饮板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Restaurants"
+    },
+    "usENB": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Natural Gas Distribution"
+    },
+    "usFTNT": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Computer peripheral equipment"
+    },
+    "usLOW": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "RETAIL: Building Materials"
+    },
+    "usBP": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Integrated oil Companies"
+    },
+    "usNOW": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usMO": {
+      "category": "其他",
+      "sector": "Health Care",
+      "industry": " Medicinal Chemicals and Botanical Products "
+    },
+    "usZURVY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usHWM": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Metal Fabrications"
+    },
+    "usZIJMY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usPBR.A": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usMDT": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Electromedical & Electrotherapeutic Apparatus"
+    },
+    "usRCRUY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usMTSUY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usSO": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Electric Utilities: Central"
+    },
+    "usBYDDY": {
+      "category": "智能板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usBYDDF": {
+      "category": "智能板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usCM": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usIBN": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usBNS": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usHNHPF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usBNY": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usADP": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "EDP Services"
+    },
+    "usBN": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Building operators"
+    },
+    "usAAGIY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usGD": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Marine Transportation"
+    },
+    "usATLKY": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usGSK": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usSNY": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usSPOT": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Broadcasting"
+    },
+    "usAAIGF": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usBX": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Investment Managers"
+    },
+    "usSNOW": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usACN": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usEQIX": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Real Estate Investment Trusts"
+    },
+    "usSNYNF": {
+      "category": "医疗板块",
+      "sector": "",
+      "industry": ""
+    },
+    "usPWR": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Engineering & Construction"
+    },
+    "usMCK": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Other Pharmaceuticals"
+    },
+    "usTT": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Auto Parts:O.E.M."
+    },
+    "usGOOGL": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Programming Data Processing"
+    },
+    "usAVGO": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usLLY": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usMU": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usJPM": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usWMT": {
+      "category": "其他",
+      "sector": "Consumer Discretionary",
+      "industry": "Department/Specialty Retail Stores"
+    },
+    "usAMD": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usV": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usXOM": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Integrated oil Companies"
+    },
+    "usJNJ": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usMA": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usIBKR": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Investment Bankers/Brokers/Service"
+    },
+    "usSPCX": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Programming Data Processing"
+    },
+    "usBRK/B": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usBRK/A": {
+      "category": "其他",
+      "sector": "",
+      "industry": ""
+    },
+    "usASML": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usGOOGM": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Programming Data Processing"
+    },
+    "usGOOGN": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Programming Data Processing"
+    },
+    "usCCZ": {
+      "category": "其他",
+      "sector": "Telecommunications",
+      "industry": "Cable & Other Pay Television Services"
+    },
+    "usTBB": {
+      "category": "科技板块",
+      "sector": "Telecommunications",
+      "industry": "Telecommunications Equipment"
+    },
+    "usNEM": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Precious Metals"
+    },
+    "usVRT": {
+      "category": "其他",
+      "sector": "Technology",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usING": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usNET": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usADBE": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usPNC": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usDDOG": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usFCX": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Metal Mining"
+    },
+    "usUSB": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usBCS": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usMELI": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usDUK": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Power Generation"
+    },
+    "usCEG": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Electric Utilities: Central"
+    },
+    "usEQNR": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Integrated oil Companies"
+    },
+    "usCME": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Investment Bankers/Brokers/Service"
+    },
+    "usRACE": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Auto Manufacturing"
+    },
+    "usKKR": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Investment Managers"
+    },
+    "usCSX": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Railroads"
+    },
+    "usMAR": {
+      "category": "旅游板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Hotels/Resorts"
+    },
+    "usMMM": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Medical/Dental Instruments"
+    },
+    "usCNQ": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usJCI": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usCDNS": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usLYG": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usMNST": {
+      "category": "餐饮板块",
+      "sector": "Consumer Staples",
+      "industry": "Beverages (Production/Distribution)"
+    },
+    "usABNB": {
+      "category": "旅游板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Diversified Commercial Services"
+    },
+    "usUPS": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Trucking Freight/Courier Services"
+    },
+    "usMRSH": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Specialty Insurers"
+    },
+    "usEMR": {
+      "category": "消费板块",
+      "sector": "Technology",
+      "industry": "Consumer Electronics/Appliances"
+    },
+    "usITUB": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usDASH": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usSHW": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "RETAIL: Building Materials"
+    },
+    "usCMI": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usINTU": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usWM": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Environmental Services"
+    },
+    "usHCA": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Hospital/Nursing Management"
+    },
+    "usWMB": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Natural Gas Distribution"
+    },
+    "usCMCSA": {
+      "category": "科技板块",
+      "sector": "Telecommunications",
+      "industry": "Cable & Other Pay Television Services"
+    },
+    "usRCL": {
+      "category": "旅游板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Marine Transportation"
+    },
+    "usVLO": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Integrated oil Companies"
+    },
+    "usMPC": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Integrated oil Companies"
+    },
+    "usBAM": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Building operators"
+    },
+    "usITW": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usELV": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Medical Specialities"
+    },
+    "usICE": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Investment Bankers/Brokers/Service"
+    },
+    "usAEM": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Precious Metals"
+    },
+    "usMCO": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Finance: Consumer Services"
+    },
+    "usHOOD": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Investment Bankers/Brokers/Service"
+    },
+    "usE": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usASX": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usNTES": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usEPD": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Natural Gas Distribution"
+    },
+    "usCP": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Railroads"
+    },
+    "usROST": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Clothing/Shoe/Accessory Stores"
+    },
+    "usPSX": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Integrated oil Companies"
+    },
+    "usCTAS": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Garments and Clothing"
+    },
+    "usECL": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Package Goods/Cosmetics"
+    },
+    "usMDLZ": {
+      "category": "餐饮板块",
+      "sector": "Consumer Staples",
+      "industry": "Packaged Foods"
+    },
+    "usTRV": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Property-Casualty Insurers"
+    },
+    "usNGG": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Natural Gas Distribution"
+    },
+    "usNOC": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usREGN": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usNWG": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usHON": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Aerospace"
+    },
+    "usAMT": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Real Estate Investment Trusts"
+    },
+    "usGM": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Auto Manufacturing"
+    },
+    "usORLY": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Auto & Home Supply Stores"
+    },
+    "usCNI": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Railroads"
+    },
+    "usNSC": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Railroads"
+    },
+    "usSNPS": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usCVNA": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Retail-Auto Dealers and Gas Stations"
+    },
+    "usAON": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Specialty Insurers"
+    },
+    "usAPO": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Investment Managers"
+    },
+    "usCL": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Package Goods/Cosmetics"
+    },
+    "usMFC": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Life Insurance"
+    },
+    "usSU": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Integrated oil Companies"
+    },
+    "usSLB": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oilfield Services/Equipment"
+    },
+    "usFDX": {
+      "category": "其他",
+      "sector": "Consumer Discretionary",
+      "industry": "Air Freight/Delivery Services"
+    },
+    "usHLT": {
+      "category": "旅游板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Hotels/Resorts"
+    },
+    "usSPG": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Real Estate Investment Trusts"
+    },
+    "usMSI": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Radio And Television Broadcasting And Communications Equipment"
+    },
+    "usURI": {
+      "category": "其他",
+      "sector": "Consumer Discretionary",
+      "industry": "Diversified Commercial Services"
+    },
+    "usAMX": {
+      "category": "科技板块",
+      "sector": "Telecommunications",
+      "industry": "Telecommunications Equipment"
+    },
+    "usDLR": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Real Estate Investment Trusts"
+    },
+    "usDB": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usEOG": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usCI": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Medical Specialities"
+    },
+    "usHPE": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Retail: Computer Software & Peripheral Equipment"
+    },
+    "usSE": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Other Consumer Services"
+    },
+    "usNU": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Finance: Consumer Services"
+    },
+    "usPCAR": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Auto Manufacturing"
+    },
+    "usTDG": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Military/Government/Technical"
+    },
+    "usET": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Natural Gas Distribution"
+    },
+    "usKMI": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Natural Gas Distribution"
+    },
+    "usBSX": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Medical/Dental Instruments"
+    },
+    "usBE": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usAEP": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Electric Utilities: Central"
+    },
+    "usB": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Precious Metals"
+    },
+    "usALL": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Property-Casualty Insurers"
+    },
+    "usTGT": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Department/Specialty Retail Stores"
+    },
+    "usCRH": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Building Materials"
+    },
+    "usRELX": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usMPWR": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usAPD": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Major Chemicals"
+    },
+    "usWBD": {
+      "category": "其他",
+      "sector": "Telecommunications",
+      "industry": "Cable & Other Pay Television Services"
+    },
+    "usTFC": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usHONA": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Aerospace"
+    },
+    "usAJG": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Specialty Insurers"
+    },
+    "usLITE": {
+      "category": "科技板块",
+      "sector": "Telecommunications",
+      "industry": "Telecommunications Equipment"
+    },
+    "usCOHR": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Electronic Components"
+    },
+    "usAFL": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Accident &Health Insurance"
+    },
+    "usTRP": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Natural Gas Distribution"
+    },
+    "usVALE": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Metal Mining"
+    },
+    "usRSG": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Environmental Services"
+    },
+    "usTEL": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Electronic Components"
+    },
+    "usNKE": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Shoe Manufacturing"
+    },
+    "usNUE": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Steel/Iron Ore"
+    },
+    "usMET": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Life Insurance"
+    },
+    "usCOR": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Other Pharmaceuticals"
+    },
+    "usDAL": {
+      "category": "旅游板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Air Freight/Delivery Services"
+    },
+    "usBKR": {
+      "category": "其他",
+      "sector": "Consumer Discretionary",
+      "industry": "Oil and Gas Field Machinery"
+    },
+    "usFIX": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Engineering & Construction"
+    },
+    "usTER": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Electrical Products"
+    },
+    "usGWW": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Office Equipment/Supplies/Services"
+    },
+    "usBRKRP": {
+      "category": "医疗板块",
+      "sector": "Industrials",
+      "industry": "Biotechnology: Laboratory Analytical Instruments"
+    },
+    "usIMO": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Integrated oil Companies"
+    },
+    "usMPLX": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Natural Gas Distribution"
+    },
+    "usD": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Electric Utilities: Central"
+    },
+    "usO": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Real Estate Investment Trusts"
+    },
+    "usAME": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usGRMN": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usNXPI": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usCIEN": {
+      "category": "科技板块",
+      "sector": "Utilities",
+      "industry": "Telecommunications Equipment"
+    },
+    "usPSA": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Real Estate Investment Trusts"
+    },
+    "usKEYS": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usFAST": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "RETAIL: Building Materials"
+    },
+    "usMT": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Steel/Iron Ore"
+    },
+    "usSOMN": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Electric Utilities: Central"
+    },
+    "usCAH": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Other Pharmaceuticals"
+    },
+    "usTRGP": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Natural Gas Distribution"
+    },
+    "usWPM": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Precious Metals"
+    },
+    "usNBIS": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Programming Data Processing"
+    },
+    "usF": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Auto Manufacturing"
+    },
+    "usSRE": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Natural Gas Distribution"
+    },
+    "usNOK": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Radio And Television Broadcasting And Communications Equipment"
+    },
+    "usOKE": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Oil & Gas Production"
+    },
+    "usALAB": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usCARR": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usARGX": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Biological Products (No Diagnostic Substances)"
+    },
+    "usBMNP": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Finance: Consumer Services"
+    },
+    "usOXY": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usLNG": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Oil/Gas Transmission"
+    },
+    "usLHX": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usNDAQ": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Investment Bankers/Brokers/Service"
+    },
+    "usTAK": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usCTVA": {
+      "category": "其他",
+      "sector": "Consumer Staples",
+      "industry": "Farming/Seeds/Milling"
+    },
+    "usFANG": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usFITB": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usCVE": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usSTT": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usHEI": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Aerospace"
+    },
+    "usEW": {
+      "category": "其他",
+      "sector": "Health Care",
+      "industry": "Industrial Specialties"
+    },
+    "usHBANL": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usADSK": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usINFY": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "EDP Services"
+    },
+    "usAMP": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Investment Managers"
+    },
+    "usXYZ": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usROK": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Industrial Machinery/Components"
+    },
+    "usAZO": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Auto & Home Supply Stores"
+    },
+    "usWAB": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Railroads"
+    },
+    "usFERG": {
+      "category": "其他",
+      "sector": "Miscellaneous",
+      "industry": "Miscellaneous"
+    },
+    "usETR": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Electric Utilities: Central"
+    },
+    "usPYPL": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Diversified Commercial Services"
+    },
+    "usEBAY": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usCCEP": {
+      "category": "餐饮板块",
+      "sector": "Consumer Staples",
+      "industry": "Beverages (Production/Distribution)"
+    },
+    "usDEO": {
+      "category": "餐饮板块",
+      "sector": "Consumer Staples",
+      "industry": "Beverages (Production/Distribution)"
+    },
+    "usAXON": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Ordnance And Accessories"
+    },
+    "usCRWV": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usUMC": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usDVN": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usVIK": {
+      "category": "其他",
+      "sector": "Consumer Discretionary",
+      "industry": "Marine Transportation"
+    },
+    "usXEL": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Power Generation"
+    },
+    "usMDLN": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Medical/Dental Instruments"
+    },
+    "usFER": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Military/Government/Technical"
+    },
+    "usABEV": {
+      "category": "餐饮板块",
+      "sector": "Consumer Staples",
+      "industry": "Beverages (Production/Distribution)"
+    },
+    "usCBRS": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usVTR": {
+      "category": "其他",
+      "sector": "Real Estate",
+      "industry": "Real Estate Investment Trusts"
+    },
+    "usVST": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Electric Utilities: Central"
+    },
+    "usEXC": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Power Generation"
+    },
+    "usSTM": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usBDX": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Medical/Dental Instruments"
+    },
+    "usIX": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Diversified Financial Services"
+    },
+    "usIDXX": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: In Vitro & In Vivo Diagnostic Substances"
+    },
+    "usARES": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Investment Managers"
+    },
+    "usPCG": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Power Generation"
+    },
+    "usSLF": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Life Insurance"
+    },
+    "usFLEX": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Electrical Products"
+    },
+    "usAU": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Precious Metals"
+    },
+    "usODFL": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Trucking Freight/Courier Services"
+    },
+    "usJD": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Other Specialty Stores"
+    },
+    "usHLN": {
+      "category": "消费板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Package Goods/Cosmetics"
+    },
+    "usCBRE": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Real Estate"
+    },
+    "usFNV": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Precious Metals"
+    },
+    "usHUM": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Medical Specialities"
+    },
+    "usCMG": {
+      "category": "餐饮板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Restaurants"
+    },
+    "usTTWO": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "Computer Software: Prepackaged Software"
+    },
+    "usRKLB": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Military/Government/Technical"
+    },
+    "usKB": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usBSBR": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Commercial Banks"
+    },
+    "usLYV": {
+      "category": "旅游板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Services-Misc. Amusement & Recreation"
+    },
+    "usUAL": {
+      "category": "旅游板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Air Freight/Delivery Services"
+    },
+    "usTRI": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Publishing"
+    },
+    "usAIG": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Property-Casualty Insurers"
+    },
+    "usFMX": {
+      "category": "餐饮板块",
+      "sector": "Consumer Staples",
+      "industry": "Beverages (Production/Distribution)"
+    },
+    "usDHI": {
+      "category": "其他",
+      "sector": "Consumer Discretionary",
+      "industry": "Homebuilding"
+    },
+    "usMCHP": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usWDAY": {
+      "category": "科技板块",
+      "sector": "Technology",
+      "industry": "EDP Services"
+    },
+    "usHBANM": {
+      "category": "银行板块",
+      "sector": "Finance",
+      "industry": "Major Banks"
+    },
+    "usPAYX": {
+      "category": "智能板块",
+      "sector": "Industrials",
+      "industry": "Diversified Commercial Services"
+    },
+    "usYUM": {
+      "category": "餐饮板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Restaurants"
+    },
+    "usWCN": {
+      "category": "其他",
+      "sector": "Utilities",
+      "industry": "Environmental Services"
+    },
+    "usRVMD": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Biological Products (No Diagnostic Substances)"
+    },
+    "usCRDO": {
+      "category": "AI板块",
+      "sector": "Technology",
+      "industry": "Semiconductors"
+    },
+    "usWDS": {
+      "category": "其他",
+      "sector": "Energy",
+      "industry": "Oil & Gas Production"
+    },
+    "usKDP": {
+      "category": "餐饮板块",
+      "sector": "Consumer Staples",
+      "industry": "Beverages (Production/Distribution)"
+    },
+    "usCLS": {
+      "category": "其他",
+      "sector": "Technology",
+      "industry": "Electrical Products"
+    },
+    "usPRU": {
+      "category": "其他",
+      "sector": "Finance",
+      "industry": "Life Insurance"
+    },
+    "usMSCI": {
+      "category": "科技板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Business Services"
+    },
+    "usBTSGU": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Medical/Nursing Services"
+    },
+    "usCCJ": {
+      "category": "其他",
+      "sector": "Basic Materials",
+      "industry": "Other Metals and Minerals"
+    },
+    "usCCL": {
+      "category": "旅游板块",
+      "sector": "Consumer Discretionary",
+      "industry": "Marine Transportation"
+    },
+    "usTEVA": {
+      "category": "医疗板块",
+      "sector": "Health Care",
+      "industry": "Biotechnology: Pharmaceutical Preparations"
+    },
+    "usSYY": {
+      "category": "其他",
+      "sector": "Consumer Discretionary",
+      "industry": "Food Distributors"
+    },
+    "usESLT": {
+      "category": "其他",
+      "sector": "Industrials",
+      "industry": "Military/Government/Technical"
+    }
+  }
+}

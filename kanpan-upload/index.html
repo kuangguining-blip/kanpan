@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="page.title">看盘stocks</title>
+<link rel="stylesheet" href="style.css?v=194">
+</head>
+<body>
+
+<!-- 顶部指数条 -->
+<div id="indexBar" class="index-bar"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">股</span>
+    <span class="title" data-i18n="app.name">看盘stocks</span>
+    <span id="statusDot" class="status-dot" data-i18n-title="status.dot" title="连接状态"></span>
+    <span id="updateTime" class="update-time">—</span>
+    <span id="mktState" class="mkt-state" data-i18n-title="mkt.state" title="交易时段状态"></span>
+  </div>
+  <div class="actions">
+    <div class="global-search-wrap">
+      <input id="filterInput" class="filter-input global-search" data-i18n-ph="search.placeholder" placeholder="搜索全市场股票 / 代码" autocomplete="off">
+      <div id="globalSearchResult" class="global-search-result" hidden></div>
+    </div>
+    <span id="listCount" class="list-count"></span>
+    <select id="langSel" class="sel" data-i18n-title="lang.label" title="语言">
+      <option value="zh-CN">简体中文</option>
+      <option value="zh-TW">繁體中文</option>
+      <option value="en">English</option>
+    </select>
+    <select id="refreshSel" class="sel" data-i18n-title="refresh.freq" title="刷新频率">
+      <option value="3000" selected data-i18n="opt.3s">3秒刷新</option>
+      <option value="1000" data-i18n="opt.1s">1秒刷新</option>
+      <option value="5000" data-i18n="opt.5s">5秒刷新</option>
+      <option value="10000" data-i18n="opt.10s">10秒刷新</option>
+      <option value="0" data-i18n="opt.manual">手动刷新</option>
+    </select>
+    <button id="btnTheme" class="btn icon" data-i18n-title="theme.toggle" title="切换深色 / 浅色">🌙</button>
+    <button id="btnRefresh" class="btn" data-i18n="btn.refresh">刷新</button>
+    <button id="btnAdd" class="btn" data-i18n="btn.add">＋ 添加</button>
+    <button id="globalShareBtn" class="btn" onclick="toggleGlobalShare(event)" data-i18n="btn.share">📤 分享</button>
+    <button id="btnImport" class="btn primary" data-i18n="btn.import">导入自选股</button>
+  </div>
+  <div class="share-pop" id="globalSharePop" hidden>
+    <div class="share-pop-title" id="globalShareTitle" data-i18n="share.title">分享页面</div>
+    <div class="share-tabs">
+      <button class="share-tab active" data-mode="text" onclick="switchShareMode('text')" data-i18n="share.tab.text">文字</button>
+      <button class="share-tab" data-mode="image" onclick="switchShareMode('image')" data-i18n="share.tab.image">图片</button>
+      <button class="share-tab" data-mode="link" onclick="switchShareMode('link')" data-i18n="share.tab.link">链接</button>
+    </div>
+    <div class="share-body">
+      <div id="shareTextPanel" class="share-panel active">
+        <div class="share-grid">
+          <button class="share-item" onclick="shareTo('telegram')"><span class="share-ico">✈️</span><span data-i18n="share.telegram">Telegram</span></button>
+          <button class="share-item" onclick="shareTo('twitter')"><span class="share-ico">🐦</span><span data-i18n="share.twitter">Twitter</span></button>
+          <button class="share-item" onclick="shareTo('wechat')"><span class="share-ico">💬</span><span data-i18n="share.wechat">微信</span></button>
+          <button class="share-item" onclick="shareTo('qq')"><span class="share-ico">🐧</span><span data-i18n="share.qq">QQ</span></button>
+          <button class="share-item" onclick="shareTo('miniapp')"><span class="share-ico">🟢</span><span data-i18n="share.miniapp">小程序</span></button>
+          <button class="share-item" onclick="shareTo('douyin')"><span class="share-ico">🎵</span><span data-i18n="share.douyin">抖音</span></button>
+        </div>
+        <div class="share-tip" data-i18n="share.tip.text">Telegram / Twitter / QQ 直接唤起；微信 / 小程序 / 抖音 自动复制内容，粘贴即可</div>
+      </div>
+      <div id="shareImagePanel" class="share-panel">
+        <div class="share-img-preview" id="shareImagePreview"><div class="share-img-loading">正在生成图片…</div></div>
+        <div class="share-actions">
+          <button class="share-action-btn" onclick="downloadShareImage()" data-i18n="share.download">⬇️ 下载图片</button>
+          <button class="share-action-btn" onclick="copyShareImage()" data-i18n="share.copyImg">📋 复制图片</button>
+        </div>
+        <div class="share-tip" data-i18n="share.tip.image">生成后下载或复制，再手动发到任意平台</div>
+      </div>
+      <div id="shareLinkPanel" class="share-panel">
+        <input class="share-link-input" id="shareLinkInput" readonly>
+        <div class="share-actions">
+          <button class="share-action-btn" onclick="copyShareLink()" data-i18n="share.copyLink">📋 复制链接</button>
+        </div>
+        <div class="share-tip" data-i18n="share.tip.link">链接包含当前页面，部署到公网后可直接打开</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- 市场分类：两行布局 —— 上行=市场/自选分类，下行=功能视图 -->
+<nav class="tabs" id="tabs">
+  <button class="tabs-edit-btn" id="tabsEditBtn" title="长按拖拽排序">☰ 排序</button>
+  <div class="tabs-row" id="tabsRow1">
+    <button class="tab active" data-market="all" data-key="all" data-row="1"><span class="tab-grip">⠿</span><span data-i18n="nav.all">全部</span> <em>0</em></button>
+    <button class="tab" data-market="a" data-key="a" data-row="1"><span class="tab-grip">⠿</span><span data-i18n="nav.a">A股</span> <em>0</em></button>
+    <button class="tab" data-market="hk" data-key="hk" data-row="1"><span class="tab-grip">⠿</span><span data-i18n="nav.hk">港股</span> <em>0</em></button>
+    <button class="tab" data-market="us" data-key="us" data-row="1"><span class="tab-grip">⠿</span><span data-i18n="nav.us">美股</span> <em>0</em></button>
+    <button class="tab" data-market="index" data-key="index" data-row="1"><span class="tab-grip">⠿</span><span data-i18n="nav.index">指数</span> <em>0</em></button>
+    <span class="tab-sep" data-row="1"></span>
+    <button class="tab tab-pick" data-market="pick" data-key="pick" data-row="1"><span class="tab-grip">⠿</span><span data-i18n="nav.pick">业绩优选</span> <em>0</em></button>
+    <span class="tab-sep" data-row="1"></span>
+    <button class="tab tab-div" data-market="div" data-key="div" data-row="1"><span class="tab-grip">⠿</span><span data-i18n="nav.div">高股息</span> <em>0</em></button>
+    <span class="tab-sep" data-row="1"></span>
+    <button class="tab tab-etf" data-market="etf" data-key="etf" data-row="1"><span class="tab-grip">⠿</span><span data-i18n="nav.etf">美股ETF</span> <em>0</em></button>
+  </div>
+  <div class="tabs-row" id="tabsRow2">
+    <button class="tab tab-calendar" data-view="calendar" data-key="calendar" data-row="2"><span class="tab-grip">⠿</span><span data-i18n="nav.calendar">市场日历</span> <em>—</em></button>
+    <button class="tab tab-news" data-view="news" data-key="news" data-row="2"><span class="tab-grip">⠿</span><span data-i18n="nav.news">市场消息</span> <em>—</em></button>
+    <button class="tab tab-earnings" data-view="earnings" data-key="earnings" data-row="2"><span class="tab-grip">⠿</span><span data-i18n="nav.earnings">美股财报</span> <em>—</em></button>
+    <button class="tab tab-signals" data-view="signals" data-key="signals" data-row="2"><span class="tab-grip">⠿</span><span data-i18n="nav.signals">市场信号</span> <em id="signalsCount">—</em></button>
+    <button class="tab tab-institutions" data-view="institutions" data-key="institutions" data-row="2"><span class="tab-grip">⠿</span><span data-i18n="nav.institutions">机构持仓</span> <em>—</em></button>
+    <button class="tab tab-earnres" data-view="earnres" data-key="earnres" data-row="2"><span class="tab-grip">⠿</span><span data-i18n="nav.earnres">财报结果</span> <em id="earnResCount">—</em></button>
+    <button class="tab tab-commodity" data-view="commodity" data-key="commodity" data-row="2"><span class="tab-grip">⠿</span><span data-i18n="nav.commodity">大宗商品</span> <em id="commodityCount">—</em></button>
+    <button class="tab tab-xnews" data-view="xnews" data-key="xnews" data-row="2"><span class="tab-grip">⠿</span><span data-i18n="nav.xnews">X消息</span> <em id="xnewsCount">—</em></button>
+    <button class="tab tab-usann" data-view="usann" data-key="usann" data-row="2"><span class="tab-grip">⠿</span><span data-i18n="nav.usann">个股消息</span> <em id="usannCount">—</em></button>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div id="publicNote" class="public-note" hidden></div>
+  <div id="pickBanner" class="pick-banner" hidden></div>
+  <div id="usPrePostBar" class="us-prepost-bar" hidden></div>
+  <div id="usSectorBar" class="us-sector-bar" hidden>
+    <button class="sector-chip active" data-cat=""><span data-i18n="sector.all">全部</span><em class="sc-count"></em></button>
+    <button class="sector-chip" data-cat="科技板块"><span data-i18n="sector.tech">科技</span><em class="sc-count"></em></button>
+    <button class="sector-chip" data-cat="AI板块"><span data-i18n="sector.ai">AI</span><em class="sc-count"></em></button>
+    <button class="sector-chip" data-cat="智能板块"><span data-i18n="sector.smart">智能</span><em class="sc-count"></em></button>
+    <button class="sector-chip" data-cat="医疗板块"><span data-i18n="sector.medical">医疗</span><em class="sc-count"></em></button>
+    <button class="sector-chip" data-cat="餐饮板块"><span data-i18n="sector.catering">餐饮</span><em class="sc-count"></em></button>
+    <button class="sector-chip" data-cat="旅游板块"><span data-i18n="sector.travel">旅游</span><em class="sc-count"></em></button>
+    <button class="sector-chip" data-cat="消费板块"><span data-i18n="sector.consumer">消费</span><em class="sc-count"></em></button>
+    <button class="sector-chip" data-cat="银行板块"><span data-i18n="sector.bank">银行</span><em class="sc-count"></em></button>
+    <button class="sector-chip" data-cat="其他"><span data-i18n="sector.other">其他</span><em class="sc-count"></em></button>
+  </div>
+  <div id="indexSection" class="index-section" hidden></div>
+  <div class="table-scroll">
+  <table class="grid" id="grid">
+    <thead>
+      <tr>
+        <th class="col-idx" data-i18n="th.idx">#</th>
+        <th class="col-name sortable" data-key="name" data-i18n="th.name">名称 / 代码</th>
+        <th class="sortable num" data-key="price" data-i18n="th.price">最新价</th>
+        <th class="sortable num" data-key="change" data-i18n="th.change">涨跌额</th>
+        <th class="sortable num" data-key="changePct" data-i18n="th.changePct">涨跌幅</th>
+        <th class="sortable num" data-key="open" data-i18n="th.open">今开</th>
+        <th class="sortable num" data-key="high" data-i18n="th.high">最高</th>
+        <th class="sortable num" data-key="low" data-i18n="th.low">最低</th>
+        <th class="sortable num" data-key="amplitude" data-i18n="th.amplitude">振幅</th>
+        <th class="sortable num" data-key="volume" data-i18n="th.volume">成交量</th>
+        <th class="sortable num" data-key="amount" data-i18n="th.amount">成交额</th>
+        <th class="sortable num" data-key="ytd" data-i18n="th.ytd">年初至今</th>
+        <th class="sortable num" data-key="mktcap" data-i18n="th.mktcap">市值</th>
+        <th class="col-op" data-i18n="th.op">操作</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  </div>
+  <div id="empty" class="empty" hidden data-i18n="empty.list">这个分类下还没有自选股，点右上角「＋添加」或「导入自选股」。</div>
+
+  <!-- 指数分类卡片网格（仅在「指数」tab 显示） -->
+  <div id="indexGrid" class="index-grid" hidden></div>
+
+  <!-- 大宗商品：外盘（新浪 hf_）+ 国内商品期货（新浪 nf_），全品种 -->
+  <div id="commodityPanel" class="commodity-panel" hidden>
+    <div class="com-summary" id="comSummary"></div>
+    <div class="index-grid" id="comGrid"></div>
+  </div>
+
+  <!-- X（推特）：知名美股博主 / 交易员 / 快讯账号时间线（v182；v190 改为左账号列表 + 右推文流） -->
+  <div id="xnewsPanel" class="xnews-panel" hidden>
+    <div class="xn-layout">
+      <aside class="xn-side">
+        <div class="xn-side-top">
+          <span class="xn-t" data-i18n="xnews.title">X（推特）美股消息</span>
+          <span class="xn-sub" data-i18n="xnews.sub">知名博主 · 交易员 · 快讯账号</span>
+        </div>
+        <div class="xn-bar" id="xnBar">
+          <input id="xnSearchInput" class="xn-si" type="text" autocomplete="off" spellcheck="false"
+                 data-i18n-ph="xn.ph" placeholder="@句柄 或 关键词，如 charliebilello · whales">
+          <button id="xnSearchBtn" class="xn-sbtn" type="button" data-i18n="xn.search">搜索</button>
+          <button id="xnFollowBtn" class="xn-sbtn xn-follow" type="button" data-i18n="xn.follow">关注</button>
+        </div>
+        <div id="xnResults" class="xn-results" hidden></div>
+        <label class="xn-auto" title="新推文自动翻译成中文，无需点「译」">
+          <input type="checkbox" id="xnAutoChk" checked>
+          <span data-i18n="xn.auto">自动翻译中文</span>
+        </label>
+        <div class="xn-head" id="xnewsHead"></div>
+      </aside>
+      <section class="xn-main">
+        <div class="xn-main-top" id="xnMainTop"></div>
+        <div class="xn-list" id="xnewsList"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 市场日历 -->
+  <div id="marketPanel" class="market-panel" hidden>
+    <div class="mp-col">
+      <div class="mp-title" data-i18n="cal.report.title">📊 财报披露日历（2026 半年报待披露）</div>
+      <table class="mp-table" id="reportTable">
+        <thead><tr><th data-i18n="cal.report.col0">预约披露日</th><th data-i18n="cal.report.col1">代码</th><th data-i18n="cal.report.col2">名称</th><th data-i18n="cal.report.col3">市场</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div id="reportEmpty" class="mp-empty" hidden data-i18n="cal.report.empty">暂无待披露财报数据</div>
+    </div>
+    <div class="mp-col">
+      <div class="mp-title" data-i18n="cal.ipo.title">🇨🇳 A股打新日历 · 东方财富（新股 / 可转债）</div>
+      <table class="mp-table" id="aShareIPOTable">
+        <thead><tr><th data-i18n="cal.ipo.col0">日期</th><th data-i18n="cal.ipo.col1">类型</th><th data-i18n="cal.ipo.col2">名称</th><th data-i18n="cal.ipo.col3">代码</th><th data-i18n="cal.ipo.col4">市场</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div id="aShareIPOEmpty" class="mp-empty" hidden data-i18n="cal.ipo.empty">暂无未来 30 天 A 股打新数据</div>
+    </div>
+  </div>
+
+  <!-- 美股个股消息（v192）：SEC 公告流，按个股标记 -->
+  <div id="usannPanel" class="usann-panel" hidden>
+    <div class="ua-head">
+      <div class="ua-head-top">
+        <span class="ua-t" data-i18n="usann.title">美股个股消息</span>
+        <span class="ua-sub" data-i18n="usann.sub">SEC 公告流 · 按个股标记代码 · 重大事件优先</span>
+        <div class="ua-filters">
+          <button class="ua-fbtn active" data-f="major" data-i18n="usann.f.major">重要</button>
+          <button class="ua-fbtn" data-f="all" data-i18n="usann.f.all">全部</button>
+          <button class="ua-fbtn" data-f="mine" data-i18n="usann.f.mine">自选</button>
+          <button class="ua-fbtn refresh" onclick="refreshUsannNow()" data-i18n="usann.refresh" title="立即刷新">刷新</button>
+        </div>
+      </div>
+      <span class="ua-stat" id="usannStat">—</span>
+    </div>
+    <div class="ua-list" id="usannList"></div>
+  </div>
+
+  <!-- 市场消息 -->
+  <div id="newsPanel" class="news-panel" hidden>
+    <div class="news-head">
+      <div class="news-title-row">
+        <span class="news-title" data-i18n="news.title">全球金融重点</span>
+        <div class="news-toggle">
+          <button id="newsFilterImportant" class="active" onclick="setNewsFilter('important')" data-i18n="news.filter.important">重要</button>
+          <button id="newsFilterAll" onclick="setNewsFilter('all')" data-i18n="news.filter.all">全部</button>
+          <button class="refresh" onclick="refreshNewsNow()" data-i18n="news.refresh" title="立即刷新">刷新</button>
+        </div>
+      </div>
+      <span class="news-sub" data-i18n="news.sub">聚焦 外汇 · 加密货币 · 美股 · A股 · 港股 · 地缘政治 等宏观要闻</span>
+      <div class="news-search-row">
+        <input id="newsSearchInput" type="text" class="news-search-input" autocomplete="off"
+               data-i18n-ph="news.search.ph" placeholder="搜索消息：输入关键词（如 关税 / AI / Fed / 央行 / 公司名 / ticker）">
+        <span id="newsSearchCount" class="news-search-count"></span>
+        <button id="newsSearchClear" class="news-search-clear" hidden onclick="clearNewsSearch()" title="清除">✕</button>
+      </div>
+    </div>
+    <div id="newsList" class="news-list"></div>
+    <div id="newsEmpty" class="mp-empty" hidden data-i18n="news.empty">暂无市场消息</div>
+  </div>
+
+  <!-- 美股财报日历 -->
+  <div id="earningsPanel" class="earnings-panel" hidden>
+    <div class="earnings-head">
+      <span class="earnings-title" data-i18n="earn.title">🇺🇸 美股财报日历</span>
+      <span class="earnings-sub" data-i18n="earn.sub">过去 3 天 + 未来 30 天 · 已发布 / 今日 / 待发布 · 数据来源 Nasdaq</span>
+    </div>
+    <div id="earningsLoading" class="mp-loading" hidden>
+      <span class="spin"></span> <span data-i18n="earn.loading">正在加载美股财报日历，请稍候…</span>
+    </div>
+    <div id="earningsDateBar" class="earnings-date-bar"></div>
+    <div id="earningsList" class="earnings-list"></div>
+    <div id="earningsEmpty" class="mp-empty" hidden data-i18n="earn.empty">暂无美股财报数据</div>
+  </div>
+
+  <!-- 市场信号 -->
+  <div id="signalsPanel" class="signals-panel" hidden>
+    <div class="signals-head">
+      <div class="signals-title-row">
+        <span class="signals-title" data-i18n="sig.title">📶 市场信号</span>
+        <span class="signals-sub" data-i18n="sig.sub">美股 · 市值 ≥ 100 亿美元 · 每日扫描日线 EMA60/99 金叉与死叉 + RSI底背离</span>
+      </div>
+      <div class="signals-actions">
+        <button id="signalsRefresh" class="signals-btn" data-i18n="sig.scan" title="立即重新扫描">🔄 立即扫描</button>
+        <span id="signalsStatus" class="signals-status"></span>
+      </div>
+    </div>
+    <div id="signalsLoading" class="mp-loading" hidden>
+      <span class="spin"></span> <span data-i18n="sig.loading">正在扫描美股技术信号，请稍候…</span>
+    </div>
+    <table class="signals-table" id="signalsTable">
+      <thead>
+        <tr>
+          <th data-i18n="sig.col.code">代码</th>
+          <th data-i18n="sig.col.name">名称</th>
+          <th data-i18n="sig.col.price">最新价</th>
+          <th data-i18n="sig.col.mktcap">市值（亿美元）</th>
+          <th data-i18n="sig.col.type">信号类型</th>
+          <th data-i18n="sig.col.conf">置信度</th>
+          <th data-i18n="sig.col.target">关键位</th>
+          <th data-i18n="sig.col.span">距今</th>
+          <th data-i18n="sig.col.date">检测日期</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div id="signalsEmpty" class="mp-empty" hidden data-i18n="sig.empty">暂无满足条件的市场信号</div>
+  </div>
+
+  <!-- 美股机构持仓 ETF -->
+  <div id="institutionsPanel" class="institutions-panel" hidden>
+    <div class="institutions-head">
+      <div class="institutions-title-row">
+        <span class="institutions-title" data-i18n="inst.title">🏦 美股机构持仓 ETF</span>
+        <span class="institutions-sub" data-i18n="inst.sub">伯克希尔 · 桥水 · 索罗斯 · 贝莱德 · 先锋 · 富达 · ARK · 潘兴广场 · 高盛 · 摩根大通等 13F 持仓变化</span>
+      </div>
+      <div class="institutions-actions">
+        <button class="signals-btn" onclick="loadInstitutions(true)" data-i18n="inst.refresh" title="重新加载">🔄 刷新</button>
+        <span id="instStatus" class="institutions-status"></span>
+      </div>
+    </div>
+    <div id="instLoading" class="mp-loading" hidden>
+      <span class="spin"></span> <span data-i18n="inst.loading">正在加载机构持仓数据…</span>
+    </div>
+    <div id="instList" class="institutions-list"></div>
+    <div id="instDetail" class="institution-detail" hidden>
+      <div class="id-head">
+        <button class="id-back" onclick="showInstitutionList()">← <span data-i18n="inst.back">返回列表</span></button>
+        <span class="id-title" id="idTitle"></span>
+        <span class="id-quarter" id="idQuarter"></span>
+      </div>
+      <div class="id-body" id="idBody"></div>
+    </div>
+    <div id="instEmpty" class="mp-empty" hidden data-i18n="inst.empty">暂无机构持仓数据</div>
+  </div>
+  <div id="earnResPanel" class="earnres-panel" hidden>
+    <div class="earnres-head">
+      <div class="earnres-title-row">
+        <span class="earnres-title" data-i18n="earnres.title">📑 美股财报结果（实时）</span>
+        <span class="earnres-sub" data-i18n="earnres.sub">实时收录昨天 / 今天 / 明天（北京时间）发布的美股财报，新发布自动置顶；EPS/营收来自 Nasdaq 日历与公司申报</span>
+      </div>
+      <div class="earnres-actions">
+        <button class="signals-btn" onclick="shareEarnRes(event)" data-i18n="earnres.share" title="分享当前财报结果">📤 分享</button>
+        <button class="signals-btn" onclick="loadEarnRes(true)" data-i18n="earnres.refresh" title="重新加载">🔄 刷新</button>
+        <button class="signals-btn" id="earnResMonthBtn" title="搜索本月发布财报的公司">🔎 <span data-i18n="earnres.month">本月财报</span></button>
+        <span id="earnResStatus" class="earnres-status"></span>
+      </div>
+      <div class="earnres-stats" id="earnResStats"></div>
+      <div class="er-subtabs">
+        <button class="er-subtab active" data-er="released" data-i18n="earnres.tab.released">已发布</button>
+        <button class="er-subtab" data-er="beat" data-i18n="earnres.tab.beat">超预期</button>
+        <button class="er-subtab" data-er="miss" data-i18n="earnres.tab.miss">不及预期</button>
+        <button class="er-subtab" data-er="all" data-i18n="earnres.tab.all">全部</button>
+      </div>
+      <div id="earnResMonthBar" class="er-month-bar" hidden>
+        <input id="earnResMonthSearch" class="er-month-search" type="text"
+               placeholder="搜索本月财报：代码 / 公司名称…" />
+        <span id="earnResMonthCount" class="er-month-count"></span>
+      </div>
+    </div>
+    <div id="earnResLoading" class="mp-loading" hidden>
+      <span class="spin"></span> <span data-i18n="earnres.loading">正在整理当天财报结果…</span>
+    </div>
+    <div id="earnResMonthList" class="er-month-list" hidden></div>
+    <div id="earnResList" class="earnres-list"></div>
+    <div id="earnResEmpty" class="mp-empty" hidden data-i18n="earnres.empty">当天暂无已发布的美股财报</div>
+  </div>
+</main>
+
+<!-- K线面板 -->
+<div id="klMask" class="mask" hidden></div>
+<section id="klPanel" class="kl-panel" hidden>
+  <div class="kl-head">
+    <div class="kl-title">
+      <span id="klName" class="kl-name">—</span>
+      <span id="klCode" class="kl-code">—</span>
+      <span id="klTag" class="kl-tag">—</span>
+      <span id="klSeq" class="kl-seq"></span>
+    </div>
+    <div class="kl-center">
+      <div class="kl-quote">
+        <span id="klPrice" class="kl-price-big">—</span>
+        <span id="klChange" class="kl-change">—</span>
+      </div>
+      <div class="kl-navbox">
+        <button id="klPrev" class="kl-nav" data-i18n-title="kl.prev" title="上一个 (←)">❮</button>
+        <button id="klNext" class="kl-nav" data-i18n-title="kl.next" title="下一个 (→)">❯</button>
+      </div>
+    </div>
+    <div class="kl-head-tools">
+      <button id="klShareBtn" class="kl-tool" data-i18n-title="kl.share" title="分享 K 线" onclick="openKlShare(event)">📤</button>
+      <button id="klFullscreen" class="kl-tool" data-i18n-title="kl.fullscreen" title="全屏 / 退出">⛶</button>
+      <button id="klClose" class="kl-tool kl-x" data-i18n-title="kl.close" title="关闭">✕</button>
+    </div>
+  </div>
+
+  <div class="kl-body">
+    <!-- 左侧：垂直画图工具栏（TradingView 风格） -->
+    <div class="kl-left-bar">
+      <button class="kl-vtool active" id="toolCursor" data-i18n-title="kl.cursor" title="十字光标（默认）">✛</button>
+      <button class="kl-vtool" id="klTrend" data-i18n-title="kl.trend" title="趋势线 Trendline（Alt+T）：拖动或点击两点画线 · 点线选中后可拖端点/整体平移 · Delete 删除">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+          <circle cx="6.2" cy="17.8" r="2.7"/><circle cx="17.8" cy="6.2" r="2.7"/>
+          <line x1="8.1" y1="15.9" x2="15.9" y2="8.1"/>
+        </svg>
+      </button>
+      <button class="kl-vtool" id="klMeasure" data-i18n-title="kl.measure" title="K线测量：点击两点测涨跌额 / 涨跌幅 / 区间">〰</button>
+      <button class="kl-vtool" id="klBrush" data-i18n-title="kl.brush" title="笔刷：在K线面板任意位置自由画线标注">✎</button>
+      <button class="kl-vtool" id="klBrushUndo" data-i18n-title="kl.undo" title="返回：撤销上一笔（Ctrl+Z）" disabled>↶</button>
+      <div class="kl-vsep"></div>
+      <button class="kl-vtool" id="klReset" data-i18n-title="kl.reset" title="复位视图">⟲</button>
+      <button class="kl-vtool" id="klTheme" data-i18n-title="kl.theme" title="切换深色 / 浅色">🌙</button>
+    </div>
+
+    <!-- 中间：顶部周期条 + 主图 -->
+    <div class="kl-main">
+      <div class="kl-topbar">
+        <div class="kl-tf-group">
+          <button class="pbtn active" data-period="day" data-i18n="kl.period.day">日K</button>
+          <button class="pbtn" data-period="h4" data-i18n="kl.period.h4">4H</button>
+          <button class="pbtn" data-period="h6" data-i18n="kl.period.h6">6H</button>
+          <button class="pbtn" data-period="h8" data-i18n="kl.period.h8">8H</button>
+          <button class="pbtn" data-period="week" data-i18n="kl.period.week">周K</button>
+          <button class="pbtn" data-period="month" data-i18n="kl.period.month">月K</button>
+          <button class="pbtn" data-period="year" data-i18n="kl.period.year">年K</button>
+        </div>
+        <div class="kl-tool-sep"></div>
+        <div class="kl-ind-group">
+          <button class="kl-tool ind active" id="indMA" title="均线 MA：点击 显示/隐藏 · 右键 设置周期">MA</button>
+          <button class="kl-tool ind active" id="indVol" title="成交量 显示 / 隐藏">VOL</button>
+          <button class="kl-tool ind active" id="indRsi" title="RSI：点击 显示/隐藏 · 右键 设置周期">RSI</button>
+          <select class="kl-cstyle" id="candleStyle" data-i18n-title="kl.cstyle" title="K线样式：实心 / 空心（TradingView 样板）">
+            <option value="solid" data-i18n="kl.cstyle.solid">实心K</option>
+            <option value="hollow" data-i18n="kl.cstyle.hollow">空心K</option>
+          </select>
+          <select class="kl-cstyle" id="klThemeSel" data-i18n-title="kl.theme.sel" title="界面主题：浅黄柔和 / 白 / 粉 / 蓝 / 黑">
+            <option value="cream" data-i18n="kl.theme.cream">浅黄柔和</option>
+            <option value="blue" data-i18n="kl.theme.blue">蓝色</option>
+            <option value="black" data-i18n="kl.theme.black">黑色</option>
+            <option value="light" data-i18n="kl.theme.light">白色</option>
+            <option value="pink" data-i18n="kl.theme.pink">粉红色</option>
+          </select>
+          <button class="kl-hold-btn" id="klHoldingsBtn" data-i18n-title="kl.hold.title" title="ETF 持仓：前 25 大成份股" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            <span data-i18n="kl.holdings">持仓</span>
+          </button>
+        </div>
+        <span class="kl-zoom-hint" data-i18n="kl.zoomhint">滚轮缩放 · 拖价格轴 · 双击复位</span>
+        <button class="kl-fs-btn" id="klFsBtn" data-i18n-title="kl.fullscreen" title="图表全屏 / 退出">⛶</button>
+      </div>
+
+      <!-- ETF 持仓浮层：覆盖图表区 -->
+      <div class="kl-hold-pop" id="klHoldingsPop" hidden>
+        <div class="kl-hold-head">
+          <div class="kl-hold-title"><span id="klHoldSym"></span><span class="kl-hold-sub" id="klHoldMeta"></span></div>
+          <button class="kl-hold-close" id="klHoldingsClose" title="关闭">✕</button>
+        </div>
+        <div class="kl-hold-list" id="klHoldList"><div class="kl-hold-loading">加载中…</div></div>
+      </div>
+
+      <!-- 指标参数设置浮层（右键 MA / RSI 按钮） -->
+      <div class="kl-ind-pop" id="klIndPop" hidden>
+        <div class="kl-ind-head"><span id="klIndTitle">设置参数</span><button class="kl-ind-x" id="klIndClose" title="关闭">✕</button></div>
+        <div class="kl-ind-body" id="klIndBody"></div>
+        <div class="kl-ind-foot">
+          <button class="kl-ind-btn" id="klIndReset">恢复默认</button>
+          <button class="kl-ind-btn primary" id="klIndApply">应用</button>
+        </div>
+      </div>
+
+      <div class="kl-chart-box" id="klBox">
+        <div id="klLegend" class="kl-legend-float"></div>
+        <div id="tvWidget" class="tv-widget" hidden></div>        <div id="tvMain" class="tv-pane tv-main"></div>
+        <div class="kl-pane-sep" id="klSep0" title="拖动调整图表高度"></div>
+        <div id="tvVol" class="tv-pane tv-vol"></div>
+        <div class="kl-pane-sep" id="klSep1" title="拖动调整图表高度"></div>
+        <div id="tvRsi" class="tv-pane tv-rsi"></div>
+        <canvas id="klBrushCanvas" class="kl-brush" hidden></canvas>
+        <canvas id="klTrendCanvas" class="kl-trend" hidden></canvas>
+        <div id="klTrendHint" class="kl-trend-hint" hidden></div>
+        <div id="klTip" class="kl-tip" hidden></div>
+        <div id="klLoading" class="kl-loading" hidden data-i18n="kl.loading">加载中…</div>
+        <div id="klNoData" class="kl-nodata" hidden></div>
+      </div>
+    </div>
+
+    <!-- 右侧：自选列表 + 详情（TradingView 风格 watchlist） -->
+    <div class="kl-right">
+      <div class="kl-right-tabs">
+        <button class="kl-rtab active" data-rtab="watchlist" data-i18n="kl.rtab.watch">自选</button>
+        <button class="kl-rtab" data-rtab="detail" data-i18n="kl.rtab.detail">详情</button>
+      </div>
+      <div id="klRightWatch" class="kl-right-panel">
+        <div class="kl-watch-head">
+          <span data-i18n="kl.watch.name">名称</span><span data-i18n="kl.watch.price">最新</span><span data-i18n="kl.watch.change">涨跌</span>
+        </div>
+        <div id="klWatchlist" class="kl-watchlist"></div>
+      </div>
+      <div id="klRightDetail" class="kl-right-panel" hidden>
+        <div class="kl-right-title" data-i18n="kl.detail.title">行情详情</div>
+        <div class="kl-stats" id="klStats"></div>
+        <div class="kl-fund" id="klFund" hidden></div>
+        <div class="kl-profile" id="klProfile" hidden>
+          <div class="kp-title" data-i18n="kl.profile.title">企业简介</div>
+          <div class="kp-body" id="klProfileBody" data-i18n="kl.profile.loading">加载中…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 添加弹窗 -->
+<div id="addMask" class="mask" hidden></div>
+<div id="addDlg" class="dialog" hidden>
+  <div class="dlg-head"><span data-i18n="dlg.add.title">添加自选股</span><button class="dlg-x" data-close="add">✕</button></div>
+  <div class="dlg-body">
+    <input id="searchInput" class="input" data-i18n-ph="add.search.placeholder" placeholder="输入代码或名称：600519 / 茅台 / 00700 / AAPL / 513180">
+    <div id="searchResult" class="search-result"></div>
+  </div>
+</div>
+
+<!-- 导入弹窗 -->
+<div id="impMask" class="mask" hidden></div>
+<div id="impDlg" class="dialog wide" hidden>
+  <div class="dlg-head"><span data-i18n="dlg.imp.title">导入自选股</span><button class="dlg-x" data-close="imp">✕</button></div>
+  <div class="dlg-body">
+    <p class="hint" data-i18n="imp.hint">
+      把腾讯自选股里的股票粘进来，一行一个（也支持逗号/空格分隔）。<br>
+      A股 <code>600519</code>　港股 <code>00700</code>　美股 <code>AAPL</code>　
+      也支持 <code>贵州茅台(600519)</code> 这种格式，系统会自动识别并归类。
+    </p>
+    <textarea id="impText" class="textarea" data-i18n-ph="imp.placeholder" placeholder="600519&#10;00700&#10;AAPL"></textarea>
+    <div class="dlg-foot">
+      <label class="radio"><input type="radio" name="impMode" value="merge" checked> <span data-i18n="imp.merge">合并到现有自选</span></label>
+      <label class="radio"><input type="radio" name="impMode" value="replace"> <span data-i18n="imp.replace">清空后替换</span></label>
+      <span class="flex"></span>
+      <button id="impDo" class="btn primary" data-i18n="imp.do">开始导入</button>
+    </div>
+    <div id="impMsg" class="imp-msg"></div>
+  </div>
+</div>
+
+<script src="lightweight-charts.js?v=423"></script>
+<script src="s2t.js?v=146"></script>
+<script src="app.js?v=194"></script>
+</body>
+</html>
