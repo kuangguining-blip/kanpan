@@ -468,14 +468,10 @@ const ETF_STOCKS = [
 ];
 const ETF_LIST = ETF_STOCKS.map(s => Object.assign({ virtual: true }, s));
 
-/* TradingView 官方 Advanced Chart Widget 集成（直连 TV 行情 + 自带 RSI/MA 等指标） */
-const USE_TV = false;   // 交易侠/TradingView 对 A股/港股/美股个股覆盖不全，统一用自绘 K 线（腾讯数据）
-const TVW = { w: null, ready: false, pendingSym: null };
-
 // 分享链接配置：本地运行时 Twitter/X 不会把 localhost 变成可点击链接，
 // 如需链接可点击，请把站点部署到公网后在这里填写真实域名（末尾不要斜杠）。
-// 当前通过 cloudflared 临时隧道暴露公网（每次重启 cloudflared 域名会变，需同步更新此值）。
-const PUBLIC_SHARE_URL = 'https://adsl-objectives-bath-kate.trycloudflare.com';   // 例：'https://your-domain.com'
+// 若已部署公网域名，可在下方填入固定域名；留空则自动使用当前浏览器访问的真实网址
+const PUBLIC_SHARE_URL = '';
 
 // ================= 国际化 i18n =================
 // 维护 简体中文(zh-CN, fallback) 与 英文(en) 两份字典；
@@ -1309,19 +1305,23 @@ async function api(path, timeoutMs = 25000) {
    - 部署成静态站后自动回退：行情走腾讯 gtimg <script> 注入（实时），
      新闻/日历/财报读部署时生成的静态快照 JSON
    ============================================================ */
-let _backendProbed = false, _hasBackend = false;
+let _backendProbed = false, _hasBackend = false, _backendProbePromise = null;
 let SNAP_TIME = null; // 快照数据生成时间
 async function detectBackend() {
   if (_backendProbed) return _hasBackend;
-  try {
-    const r = await fetch('/api/quotes?codes=usAAPL', { cache: 'no-store' });
-    const j = await r.json();
-    _hasBackend = !!(j && Array.isArray(j.data));
-  } catch (e) {
-    _hasBackend = false;
-  }
-  _backendProbed = true;
-  return _hasBackend;
+  if (_backendProbePromise) return _backendProbePromise;
+  _backendProbePromise = (async () => {
+    try {
+      const r = await fetch('/api/quotes?codes=usAAPL', { cache: 'no-store' });
+      const j = await r.json();
+      _hasBackend = !!(j && Array.isArray(j.data));
+    } catch (e) {
+      _hasBackend = false;
+    }
+    _backendProbed = true;
+    return _hasBackend;
+  })();
+  return _backendProbePromise;
 }
 
 // 腾讯行情解析（字段与 server.py parse_quote_line 保持一致）
@@ -1598,23 +1598,48 @@ const LS = {
   candleStyle: 'kp_candle_style', tabOrder: 'kp_tab_order', editMode: 'kp_tab_edit'
 };
 
-// A股交易时段：工作日 09:30-11:30、13:00-15:00
-function isMarketOpen() {
+// 多市场交易时段检测（A股 / 港股 / 美股盘前盘中盘后 / 24H期货商品）
+function getGlobalMarketSession() {
   const n = new Date();
   const day = n.getDay();
-  if (day === 0 || day === 6) return false;
+  const isWknd = (day === 0 || day === 6);
   const t = n.getHours() * 60 + n.getMinutes();
-  const morning = t >= 570 && t <= 690;
-  const afternoon = t >= 780 && t <= 900;
-  return morning || afternoon;
+  const aOpen = !isWknd && ((t >= 570 && t <= 690) || (t >= 780 && t <= 900));
+  const hkOpen = !isWknd && ((t >= 570 && t <= 720) || (t >= 780 && t <= 960));
+  const us = getUsMarketState();
+  const usOpen = us.state === 'regular' || us.state === 'pre' || us.state === 'post';
+
+  if (S.view === 'commodity') {
+    return isWknd ? { open: false, label: '期货休市' } : { open: true, label: '期货 24H' };
+  }
+  if (S.market === 'us' || S.market === 'div' || S.market === 'etf') {
+    return usOpen ? { open: true, label: '美股' + us.label.replace('交易中', '') } : { open: false, label: '美股休市' };
+  }
+  if (S.market === 'a' || S.market === 'pick') {
+    return aOpen ? { open: true, label: 'A股交易中' } : { open: false, label: 'A股休市' };
+  }
+  if (S.market === 'hk') {
+    return hkOpen ? { open: true, label: '港股交易中' } : { open: false, label: '港股休市' };
+  }
+  if (aOpen) return { open: true, label: 'A股交易中' };
+  if (hkOpen) return { open: true, label: '港股交易中' };
+  if (us.state === 'regular') return { open: true, label: '美股盘中' };
+  if (us.state === 'pre') return { open: true, label: '美股盘前' };
+  if (us.state === 'post') return { open: true, label: '美股盘后' };
+  if (!isWknd) return { open: true, label: '外盘/期货' };
+  return { open: false, label: '周末休市' };
+}
+
+function isMarketOpen() {
+  return getGlobalMarketSession().open;
 }
 
 function updateMarketState() {
   const el = $('#mktState');
   if (!el) return;
-  const open = isMarketOpen();
-  el.textContent = open ? '交易中' : '休市';
-  setTok(el, 'st', open ? 'open' : 'closed');
+  const sess = getGlobalMarketSession();
+  setTxt(el, sess.label);
+  setTok(el, 'st', sess.open ? 'open' : 'closed');
 }
 
 function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
@@ -1622,41 +1647,48 @@ function isDark() { return document.documentElement.getAttribute('data-theme') =
 function chartTheme() {
   const acc = document.documentElement.getAttribute('data-accent') || 'blue';
   if (isDark()) {
-    if (acc === 'black') {   // 纯黑主题
-      return { bg: '#000000', text: '#c5cdd9', grid: '#141414', border: '#262626', cross: '#4a4f5c', dim: '#7a8699',
-        ma5: '#ffffff', ma10: '#ffd166', ma20: '#c99bff', ma60: '#2ec27e', rsi: '#4a9eff', avg: '#ffd166' };
+    if (acc === 'black') {   // 纯黑主题（TradingView Pure Dark）
+      return { bg: '#05070b', text: '#b2b5be', grid: '#131722', border: '#242834', cross: '#787b86', dim: '#787b86',
+        wm: 'rgba(209,212,220,0.055)', crossBg: '#2a2e39',
+        ma5: '#f5c842', ma10: '#ff9800', ma20: '#ab47bc', ma60: '#2962ff', rsi: '#9c6bff', avg: '#f5c842' };
     }
-    return { bg: '#131722', text: '#c5cdd9', grid: '#1e2530', border: '#2a3142', cross: '#5b6678', dim: '#7a8699',
-      ma5: '#ffffff', ma10: '#ffd166', ma20: '#c99bff', ma60: '#2ec27e', rsi: '#4a9eff', avg: '#ffd166' };
+    // TradingView 经典深色终端配色（#131722 画布 + #1e222d 细网格 + #2a2e39 轴线）
+    return { bg: '#131722', text: '#b2b5be', grid: '#1c202c', border: '#2a2e39', cross: '#787b86', dim: '#787b86',
+      wm: 'rgba(209,212,220,0.055)', crossBg: '#2a2e39',
+      ma5: '#f5c842', ma10: '#ff9800', ma20: '#ab47bc', ma60: '#2962ff', rsi: '#9c6bff', avg: '#f5c842' };
   }
   if (acc === 'pink') {      // 粉色主题（浅色基底）
     return { bg: '#fff8fb', text: '#8a4a67', grid: '#f6e2ec', border: '#e0b6cc', cross: '#c4739b', dim: '#bd92a8',
-      ma5: '#8a4a67', ma10: '#d97706', ma20: '#7c3aed', ma60: '#059669', rsi: '#db2777', avg: '#d97706' };
+      wm: 'rgba(138,74,103,0.05)', crossBg: '#8a4a67',
+      ma5: '#b45309', ma10: '#d97706', ma20: '#7c3aed', ma60: '#2563eb', rsi: '#db2777', avg: '#d97706' };
   }
-  if (acc === 'cream') {     // v194 浅黄柔和（暖奶油纸感）
+  if (acc === 'cream') {     // 浅黄柔和（暖奶油纸感）
     return { bg: '#fffcf2', text: '#5a4a2f', grid: '#f0e6cd', border: '#d9c9a3', cross: '#a68b57', dim: '#a99a7c',
-      ma5: '#6b5326', ma10: '#c77d1c', ma20: '#8b5cf6', ma60: '#0f8a5f', rsi: '#b45309', avg: '#b45309' };
+      wm: 'rgba(90,74,47,0.05)', crossBg: '#5a4a2f',
+      ma5: '#b45309', ma10: '#d97706', ma20: '#7c3aed', ma60: '#2563eb', rsi: '#7e57c2', avg: '#b45309' };
   }
-  return { bg: '#ffffff', text: '#4b5563', grid: '#e3e7ee', border: '#8f98a8', cross: '#6b7280', dim: '#9aa3b2',
-    ma5: '#374151', ma10: '#d97706', ma20: '#7c3aed', ma60: '#059669', rsi: '#2563eb', avg: '#d97706' };
+  return { bg: '#ffffff', text: '#434651', grid: '#eef0f5', border: '#d6dce6', cross: '#787b86', dim: '#787b86',
+    wm: 'rgba(19,23,34,0.045)', crossBg: '#131722',
+    ma5: '#d97706', ma10: '#ea580c', ma20: '#9333ea', ma60: '#2962ff', rsi: '#7e57c2', avg: '#d97706' };
 }
 function syncClr() {
   const t = chartTheme();
   CLR.bg = t.bg; CLR.text = t.text; CLR.grid = t.grid;
   CLR.border = t.border; CLR.cross = t.cross; CLR.dim = t.dim;
-  // MA / RSI：用户自定义色优先，否则用主题默认（浅色主题自动加深，白底可读）
+  CLR.wm = t.wm; CLR.crossBg = t.crossBg;
+  // MA / RSI：用户自定义色优先，否则用 TradingView 风格默认色
   const mc = S.maColors || [null, null, null, null];
   CLR.ma5 = mc[0] || t.ma5; CLR.ma10 = mc[1] || t.ma10;
   CLR.ma20 = mc[2] || t.ma20; CLR.ma60 = mc[3] || t.ma60;
   CLR.rsi = S.rsiColor || t.rsi;
   CLR.avg = t.avg;
-  // 涨跌色：白天模式加深（白底上淡红淡绿太模糊）
+  // TradingView 经典红涨绿跌配色（饱和度与对比度平衡，影线清晰）
   if (isDark()) {
-    UP = '#e02f34'; DOWN = '#00a863';          // v167：深色模式再加深一档
-    UP_FILL = 'rgba(224,47,52,0.50)'; DOWN_FILL = 'rgba(0,168,99,0.50)';
+    UP = '#f23645'; DOWN = '#089981';
+    UP_FILL = 'rgba(242,54,69,0.42)'; DOWN_FILL = 'rgba(8,153,129,0.42)';
   } else {
-    UP = '#d92c2c'; DOWN = '#00915a';
-    UP_FILL = 'rgba(217,44,44,0.70)'; DOWN_FILL = 'rgba(0,145,90,0.70)';
+    UP = '#e53935'; DOWN = '#089981';
+    UP_FILL = 'rgba(229,57,53,0.48)'; DOWN_FILL = 'rgba(8,153,129,0.48)';
   }
 }
 const THEME_CYCLE = ['cream', 'light', 'pink', 'blue', 'black'];   // v194：奶油黄(默认) / 白 / 粉 / 蓝 / 黑
@@ -1672,10 +1704,8 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', cssTheme);
   syncClr();
   const b1 = $('#btnTheme'); if (b1) b1.textContent = cssTheme === 'dark' ? '☀️' : '🌙';
-  const b2 = $('#klTheme'); if (b2) b2.textContent = cssTheme === 'dark' ? '☀️' : '🌙';
   const tsel = $('#klThemeSel'); if (tsel) tsel.value = theme;
   applyChartTheme();
-  if (TVW.w && TVW.ready) { try { TVW.w.changeTheme(theme); } catch (e) {} }
   if (S.cur && TV.built) {
     // 重画主图以套用新主题色（MA/网格等）
     if (S.kdata && S.kdata.ok) drawChart();
@@ -1690,12 +1720,16 @@ function applyChartTheme() {
       layout: { background: { type: 'solid', color: t.bg }, textColor: t.text },
       grid: { vertLines: { color: t.grid }, horzLines: { color: t.grid } },
       rightPriceScale: { borderColor: t.border },
+      timeScale: { borderColor: t.border },
       crosshair: {
-        vertLine: { color: t.cross, labelBackgroundColor: '#4b5563' },
-        horzLine: { color: t.cross, labelBackgroundColor: '#4b5563' }
+        vertLine: { color: t.cross, labelBackgroundColor: t.crossBg || '#2a2e39' },
+        horzLine: { color: t.cross, labelBackgroundColor: t.crossBg || '#2a2e39' }
       }
     });
   });
+  if (TV.main) {
+    try { TV.main.applyOptions({ watermark: { color: t.wm || 'rgba(209,212,220,0.055)' } }); } catch (e) {}
+  }
   if (TV.candle) { try { TV.candle.applyOptions(candleStyleOpts(S.candleStyle || 'solid')); } catch (e) {} }
   if (TV.trend && TV.trend.lines.length) renderTrend();   // 趋势线配色随主题走
 }
@@ -1717,17 +1751,18 @@ function toggleIndicator(kind, btn) {
   }
 }
 
-/* 休市自动降频（≥60s）；标签页隐藏时暂停轮询 */
+/* 休市自动降频（≥30s）；标签页隐藏时暂停轮询；仅在间隔真正变化时重建定时器 */
 function effectiveInterval() {
   if (S.paused || S.interval === 0) return 0;
-  return isMarketOpen() ? S.interval : Math.max(S.interval, 60000);
+  return isMarketOpen() ? S.interval : Math.max(S.interval, 30000);
 }
 function restartTimer() {
   const eff = effectiveInterval();
+  if (eff === S.timerInterval && (eff === 0 ? !S.timer : !!S.timer)) return;
   if (S.timer) { clearInterval(S.timer); S.timer = null; S.timerInterval = 0; }
   if (eff > 0) { S.timer = setInterval(frameRefresh, eff); S.timerInterval = eff; }
 }
-function frameRefresh() { refresh(); restartTimer(); }
+function frameRefresh() { refresh(); }
 
 /* ------------------------------------------------ 优选基本面 */
 async function loadPicks() {
@@ -1808,8 +1843,6 @@ function filtered() {
   let list = S.stocks;
   if (S.market === 'all') {
     list = S.stocks;
-  } else if (S.market === 'pick') {
-    list = S.stocks.filter(s => s.tag === 'pick');
   } else if (S.market === 'div') {
     // 「高股息」tab：固定展示美股高股息 ETF + 个股（虚拟标的，非用户自选）
     list = DIV_LIST;
@@ -1840,11 +1873,10 @@ function filtered() {
 }
 
 function renderTabs() {
-  const cnt = { all: S.stocks.length, a: 0, hk: 0, us: 0, index: INDEX_TABLE_STOCKS.length, pick: 0, div: DIV_LIST.length, etf: ETF_LIST.length };
+  const cnt = { all: S.stocks.length, a: 0, hk: 0, us: 0, index: INDEX_TABLE_STOCKS.length, div: DIV_LIST.length, etf: ETF_LIST.length };
   S.stocks.forEach(s => {
     const m = s.market || 'a';
     if (cnt[m] !== undefined) cnt[m]++;
-    if (s.tag === 'pick') cnt.pick++;
   });
   $$('#tabs .tab').forEach(t => {
     const m = t.dataset.market;
@@ -1865,38 +1897,76 @@ let _refreshInFlight = false;
 let _lastFullAt = 0;
 let _firstRefreshDone = false;
 
-function visibleStockCodes(limit = 120) {
-  if (S.view) return [];                        // 新闻/财报等非表格视图不刷自选
-  if (!_rows.size) return filtered().slice(0, 60).map(s => s.code);  // 首屏表格尚未建行
+// 仅对可见区最多 80 行拉取实时行情，彻底消除 1500+ 代码全量请求造成的浏览器/CPU 卡死
+function visibleStockCodes(limit = 90) {
+  if (S.view) return [];
+  const tb = $('#tbody');
+  if (!tb || !tb.children.length) return filtered().slice(0, 60).map(s => s.code);
   const out = [];
-  for (const [code, r] of _rows) {              // 复用 buildRow 已有的 IntersectionObserver 结果
-    if (r.tr.isConnected && r.tr._vis !== false) {
-      out.push(code);
-      if (out.length >= limit) break;
-    }
+  for (let i = 0; i < tb.children.length && out.length < limit; i++) {
+    const tr = tb.children[i];
+    if (tr._vis !== false && tr.dataset.code) out.push(tr.dataset.code);
   }
   return out;
 }
 
-function allQuoteCodes() {
-  const codes = S.stocks.map(s => s.code);
-  const all = INDEXES.map(i => i.code)
-    .concat(INDEX_TABLE_STOCKS.map(s => s.code))
-    .concat(COMMODITY_CODES).concat(codes)
-    .concat(US_PREPOST_STOCKS)
-    .concat(DIV_LIST.map(s => s.code))
-    .concat(ETF_LIST.map(s => s.code));
-  if (S.cur) all.push(S.cur);
-  return [...new Set(all)];
+// 顶部常驻全球行情条（核心基准一览：A股/港股/美股/外汇/黄金/原油）
+const TOP_TICKER_CODES = [
+  { code: 'sh000001', label: '上证' },
+  { code: 'sz399006', label: '创业板' },
+  { code: 'hkHSI',    label: '恒生' },
+  { code: 'usINX',    label: '标普500' },
+  { code: 'usIXIC',   label: '纳指' },
+  { code: 'usDJI',    label: '道指' },
+  { code: 'fx_DINIW', label: '美元指数' },
+  { code: 'hf_GC',    label: '现货黄金' },
+  { code: 'hf_CL',    label: 'WTI原油' },
+  { code: 'hf_NQ',    label: '纳指期' },
+];
+const _topTickerEls = {};
+
+function renderTopTicker() {
+  const bar = $('#indexBar');
+  if (!bar) return;
+  if (!bar.dataset.built) {
+    const frag = document.createDocumentFragment();
+    TOP_TICKER_CODES.forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'tk-item';
+      el.dataset.code = item.code;
+      el.innerHTML = '<span class="tk-n"></span><span class="tk-v">—</span><span class="tk-p">—</span>';
+      el.children[0].textContent = item.label;
+      _topTickerEls[item.code] = { box: el, v: el.children[1], p: el.children[2] };
+      frag.appendChild(el);
+    });
+    bar.innerHTML = '';
+    bar.appendChild(frag);
+    bar.dataset.built = '1';
+  }
+  TOP_TICKER_CODES.forEach(item => {
+    const e = _topTickerEls[item.code];
+    if (!e) return;
+    const q = S.quotes[item.code];
+    const has = !!(q && q.price != null);
+    const pct = has ? q.changePct : null;
+    const c = has ? cls(pct) : 'flat';
+    setTxt(e.v, has ? fmt(q.price, 2) : '—');
+    setTok(e.v, 'col', c);
+    setTxt(e.p, has && pct != null ? fmtSigned(pct, 2) + '%' : '—');
+    setTok(e.p, 'col', c);
+    e.box.classList.toggle('active', S.cur === item.code);
+    if (has) flash(e.box, 'tk:' + item.code, q.price);
+  });
 }
 
 function fastQuoteCodes() {
-  const all = INDEXES.map(i => i.code).concat(US_PREPOST_STOCKS);
-  if (S.market === 'index') all.push(...INDEX_TABLE_STOCKS.map(s => s.code));
-  else if (S.market === 'div') all.push(...DIV_LIST.map(s => s.code));
-  else if (S.market === 'etf') all.push(...ETF_LIST.map(s => s.code));
+  const all = TOP_TICKER_CODES.map(i => i.code);
+  if (S.market === 'us') all.push(...US_PREPOST_STOCKS);
+  if (S.market === 'index') all.push(...INDEXES.map(i => i.code), ...INDEX_TABLE_STOCKS.map(s => s.code));
+  else if (S.market === 'div') all.push(...DIV_LIST.slice(0, S._pageLimit || 80).map(s => s.code));
+  else if (S.market === 'etf') all.push(...ETF_LIST.slice(0, S._pageLimit || 80).map(s => s.code));
   if (S.view === 'commodity') all.push(...COMMODITY_CODES);
-  all.push(...visibleStockCodes());
+  all.push(...visibleStockCodes(90));
   if (S.cur) all.push(S.cur);
   return [...new Set(all)];
 }
@@ -1917,7 +1987,17 @@ async function fetchQuoteBatch(codes) {
 }
 
 function mergeQuotes(quotesArr) {
-  quotesArr.forEach(q => { if (q && q.code) S.quotes[q.code] = q; });
+  if (!S._dirtyQuotes) S._dirtyQuotes = new Set();
+  quotesArr.forEach(q => {
+    if (!q || !q.code) return;
+    const prev = S.quotes[q.code];
+    if (!prev || prev.price !== q.price || prev.changePct !== q.changePct ||
+        prev.volume !== q.volume || prev.amount !== q.amount || prev.time !== q.time ||
+        prev.mktcap !== q.mktcap) {
+      S._dirtyQuotes.add(q.code);
+    }
+    S.quotes[q.code] = q;
+  });
   // 用行情回填缺失的名称/分类
   let dirty = false;
   S.stocks.forEach(s => {
@@ -1935,11 +2015,19 @@ function mergeQuotes(quotesArr) {
 
 function paintQuotes() {
   try {
-    renderIndexes();
-    renderTable();
-    // 大宗商品卡片：只在当前正显示该 tab 时更新（避免 82 张隐藏卡片的无谓 DOM 写入）
-    if (S.view === 'commodity') renderCommodity();
-    updateUsPrePost();
+    renderTopTicker();
+    if (!S.view) {
+      if (S.market === 'index') {
+        renderIndexes();
+        renderIndexGrid();
+      } else {
+        renderTable(false);
+        if (S.market === 'us') updateUsPrePost();
+      }
+    } else if (S.view === 'commodity') {
+      // 大宗商品卡片：只在当前正显示该 tab 时更新一次，不再重复调用 showView
+      renderCommodity();
+    }
     if (S.cur) updateKlHeader();
     updateMarketState();
   } catch (e) {
@@ -1992,11 +2080,7 @@ async function refresh() {
   paintQuotes();
   restartTimer();
   _refreshInFlight = false;
-  // 全量后台补齐：首次立刻补，之后每 30s 一次；不 await，绝不阻塞首屏与交互
-  if (isFirst || Date.now() - _lastFullAt > 30000) {
-    _firstRefreshDone = true;
-    setTimeout(() => { try { runFullQuotes(); } catch (e) {} }, isFirst ? 0 : 80);
-  }
+  _firstRefreshDone = true;
 }
 
 const _idxEls = {};
@@ -2040,33 +2124,30 @@ function renderIndexes() {
 
 function renderPickBanner() {
   const b = $('#pickBanner');
-  if (S.market !== 'pick') { b.hidden = true; return; }
-  const n = S.stocks.filter(s => s.tag === 'pick').length;
-  b.innerHTML = `
-    <div class="pb-t">业绩优选 · ${n} 只　<span class="pb-sub">业绩持续增长但股价超跌的 A 股</span></div>
-    <div class="pb-c">
-      <span>股价 8~16 元</span><span>总市值 ≥ 20 亿</span>
-      <span>2025年报 &amp; 2026Q1 均盈利</span><span>两期净利同比均正增长</span>
-      <span>2025 加权ROE 8%~60%</span><span>2025 净利 ≥ 5000万</span>
-      <span>扣非后仍盈利</span><span>营收未大幅萎缩</span>
-      <span>PE 0~60</span><span class="hot">年初至今下跌 或 距一年高点回撤 ≥25%</span>
-    </div>
-    <div class="pb-f">数据源：2025年报 / 2026一季报（东方财富）+ 腾讯行情。鼠标悬停「优选」标签或点开个股可看基本面明细。<b>仅为量化筛选结果，不构成投资建议。</b></div>`;
-  b.hidden = false;
+  if (b) b.hidden = true;
 }
 
 /* ------------------------------------------------ 市场日历 / 市场消息 */
-// 最近一次「真正生效」的视图。行情轮询会周期性调用 renderTable → showView，
-// 用它区分「视图切换」和「同一视图的重复渲染」。
+// 最近一次「真正生效」的视图，仅在视图真正切换时启停定时器与加载数据，
+// 避免行情轮询把新闻/信号/财报/X消息的自动刷新定时器不断重置。
 let _shownView;
 
 function showView(view) {
+  const changed = (view !== _shownView);
   $('#grid').hidden = view !== null;
   $('#indexGrid').hidden = true;
   $('#empty').hidden = true;
-  $('#pickBanner').hidden = true;
+  const pb = $('#pickBanner'); if (pb) pb.hidden = true;
+  const msum = $('#marketSummary');
+  if (msum) msum.hidden = view !== null;
+  if (view !== null) {
+    const uspp = $('#usPrePostBar'); if (uspp) uspp.hidden = true;
+    const ussb = $('#usSectorBar'); if (ussb) ussb.hidden = true;
+    const idxSec = $('#indexSection'); if (idxSec) idxSec.hidden = true;
+    const lmb = $('#loadMoreBar'); if (lmb) lmb.hidden = true;
+  }
   $('#marketPanel').hidden = view !== 'calendar';
-  $('#newsPanel').hidden = view !== 'news';
+  const np = $('#newsPanel'); if (np) np.hidden = true;
   $('#earningsPanel').hidden = view !== 'earnings';
   $('#signalsPanel').hidden = view !== 'signals';
   $('#institutionsPanel').hidden = view !== 'institutions';
@@ -2074,19 +2155,17 @@ function showView(view) {
   $('#commodityPanel').hidden = view !== 'commodity';
   $('#xnewsPanel').hidden = view !== 'xnews';
   $('#usannPanel').hidden = view !== 'usann';
+  const w24p = $('#wire24Panel'); if (w24p) w24p.hidden = view !== 'wire24';
+  if (!changed) return;
+  _shownView = view;
   if (view === 'news') startNewsTimer(); else stopNewsTimer();
   if (view === 'signals') startSignalsTimer(); else stopSignalsTimer();
   if (view === 'earnres') { loadEarnRes(false); startEarnResTimer(); } else stopEarnResTimer();
-  // 大宗商品走主轮询（refresh -> showView），这里每次刷新重绘，涨跌实时跟随
-  if (view === 'commodity') renderCommodity();
-  if (view === 'xnews') { loadXnews(); startXnewsTimer(); } else stopXnewsTimer();
-  if (view === 'usann') { loadUsann(); startUsannTimer(); } else stopUsannTimer();
-  // 只在视图真的切换时收起分享浮层：否则轮询触发的重复渲染会把用户
-  // 刚点开的分享浮层立刻关掉（财报结果 / K线 / 新闻 都会受影响）。
-  if (view !== _shownView) {
-    _shownView = view;
-    if (view !== 'earnings') closeGlobalShare();
-  }
+  if (view === 'commodity') { renderCommodity(); refresh(); }
+  if (view === 'xnews') { loadXnews(false); startXnewsTimer(); } else stopXnewsTimer();
+  if (view === 'usann') { loadUsann(false); startUsannTimer(); } else stopUsannTimer();
+  if (view === 'wire24') { loadWire24(false); startWire24Timer(); } else stopWire24Timer();
+  if (view !== 'earnings') closeGlobalShare();
 }
 
 async function loadCalendar() {
@@ -3446,18 +3525,18 @@ function switchShareMode(mode) {
 }
 
 function buildShareLink() {
-  const base = (PUBLIC_SHARE_URL || (location.origin + location.pathname)).replace(/\/$/, '');
+  // 若当前已通过公网域名访问，始终优先使用当前真实网址；仅本地 127.0.0.1 时才回退到 PUBLIC_SHARE_URL
+  const curBase = (location.origin + location.pathname).replace(/\/$/, '');
+  const base = (!isLocalShareUrl(curBase) ? curBase : (PUBLIC_SHARE_URL || curBase)).replace(/\/$/, '');
   if (S.shareContext === 'kline') {
-    // K线面板不是独立 hash，用当前页面 hash 或默认首页
     const hash = (location.hash || '').replace(/^#/, '');
     return hash ? `${base}#${hash}` : base;
   }
-  if (S.shareContext === 'news') return `${base}#news`;
+  if (S.shareContext === 'news' || S.view === 'wire24') return `${base}#wire24`;
   if (S.shareContext === 'earnres' || S.shareContext === 'earnres1') return `${base}#earnres`;
   if (S.view === 'earnings') return `${base}#earnings&date=${S.earningsDate || ''}`;
   if (S.view === 'commodity') return `${base}#commodity`;
   if (S.view === 'xnews') return `${base}#xnews`;
-  if (S.view === 'news') return `${base}#news`;
   if (S.view === 'signals') return `${base}#signals`;
   if (S.view === 'calendar') return `${base}#calendar`;
   if (S.view === 'institutions') return `${base}#institutions`;
@@ -3544,30 +3623,8 @@ async function generateEarningsShareImage() {
   const ctx = l10nCtx(canvas.getContext('2d'));   // 文案按当前语言自动翻译（英文界面出英文图）
   ctx.scale(2, 2);
 
-  // ========== 背景（底色 + 背景图虚化衬底） ==========
-  ctx.fillStyle = '#f4f7fb';
-  ctx.fillRect(0, 0, W, H);
-  const bgImg = await loadShareImg('/bg-share.png', 3000);
-  if (bgImg) drawCoverImage(ctx, bgImg, W, H, 0.10, 6);
-
-  // 装饰性网格点
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.12)';
-  for (let gx = 24; gx < W; gx += 32) {
-    for (let gy = 24; gy < headerH - 24; gy += 32) {
-      ctx.beginPath();
-      ctx.arc(gx, gy, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // ========== 头部渐变卡片 ==========
-  const grad = ctx.createLinearGradient(0, 0, W, headerH);
-  grad.addColorStop(0, '#0f172a');
-  grad.addColorStop(0.45, '#1e40af');
-  grad.addColorStop(1, '#7c3aed');
-  ctx.fillStyle = grad;
-  roundRect(ctx, 0, 0, W, headerH, { br: 24, bl: 24 });
-  ctx.fill();
+  // ========== 华尔街财经研报底图 + 黑金报头 ==========
+  drawWsPaperBg(ctx, W, H, headerH, 'WALL STREET EARNINGS CALENDAR');
 
   // 头像参数
   const avatarSize = 72;
@@ -3825,29 +3882,8 @@ async function generateEarnResShareImage() {
   const ctx = l10nCtx(canvas.getContext('2d'));   // 文案按当前语言自动翻译（英文界面出英文图）
   ctx.scale(2, 2);
 
-  // ========== 背景 ==========
-  ctx.fillStyle = '#f4f7fb';
-  ctx.fillRect(0, 0, W, H);
-  const bgImg = await loadShareImg('/bg-share.png', 3000);
-  if (bgImg) drawCoverImage(ctx, bgImg, W, H, 0.10, 6);
-
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.12)';
-  for (let gx = 24; gx < W; gx += 32) {
-    for (let gy = 24; gy < headerH - 24; gy += 32) {
-      ctx.beginPath();
-      ctx.arc(gx, gy, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // ========== 头部 ==========
-  const grad = ctx.createLinearGradient(0, 0, W, headerH);
-  grad.addColorStop(0, '#0f172a');
-  grad.addColorStop(0.45, '#1e40af');
-  grad.addColorStop(1, '#7c3aed');
-  ctx.fillStyle = grad;
-  roundRect(ctx, 0, 0, W, headerH, { br: 24, bl: 24 });
-  ctx.fill();
+  // ========== 华尔街财经研报底图 + 黑金报头 ==========
+  drawWsPaperBg(ctx, W, H, headerH, 'WALL STREET EARNINGS REPORT');
 
   const avatarSize = 72;
   const avatarX = pad;
@@ -4143,28 +4179,8 @@ async function generateEarnResItemShareImage() {
   const ctx = l10nCtx(canvas.getContext('2d'));   // 文案按当前语言自动翻译（英文界面出英文图）
   ctx.scale(2, 2);
 
-  // 背景
-  ctx.fillStyle = '#f4f7fb';
-  ctx.fillRect(0, 0, W, H);
-  const bgImg = await loadShareImg('/bg-share.png', 3000);
-  if (bgImg) drawCoverImage(ctx, bgImg, W, H, 0.10, 6);
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.12)';
-  for (let gx = 24; gx < W; gx += 32) {
-    for (let gy = 24; gy < headerH - 24; gy += 32) {
-      ctx.beginPath();
-      ctx.arc(gx, gy, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // 头部
-  const grad = ctx.createLinearGradient(0, 0, W, headerH);
-  grad.addColorStop(0, '#0f172a');
-  grad.addColorStop(0.45, '#1e40af');
-  grad.addColorStop(1, '#7c3aed');
-  ctx.fillStyle = grad;
-  roundRect(ctx, 0, 0, W, headerH, { br: 24, bl: 24 });
-  ctx.fill();
+  // 华尔街单股财报简报底图 + 黑金报头
+  drawWsPaperBg(ctx, W, H, headerH, 'WALL STREET EQUITY BRIEF');
 
   const avatarSize = 72, avatarX = pad, avatarY = (headerH - avatarSize) / 2, ringW = 5;
   ctx.fillStyle = '#ffffff';
@@ -4479,28 +4495,8 @@ async function generateCommodityShareImage() {
   const ctx = l10nCtx(canvas.getContext('2d'));   // 文案按当前语言自动翻译（英文界面出英文图）
   ctx.scale(2, 2);
 
-  // ========== 背景 ==========
-  ctx.fillStyle = '#f4f7fb';
-  ctx.fillRect(0, 0, W, H);
-  const bgImg = await loadShareImg('/bg-share.png', 3000);
-  if (bgImg) drawCoverImage(ctx, bgImg, W, H, 0.10, 6);
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.12)';
-  for (let gx = 24; gx < W; gx += 32) {
-    for (let gy = 24; gy < headerH - 24; gy += 32) {
-      ctx.beginPath();
-      ctx.arc(gx, gy, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // ========== 头部 ==========
-  const grad = ctx.createLinearGradient(0, 0, W, headerH);
-  grad.addColorStop(0, '#0f172a');
-  grad.addColorStop(0.45, '#1e40af');
-  grad.addColorStop(1, '#7c3aed');
-  ctx.fillStyle = grad;
-  roundRect(ctx, 0, 0, W, headerH, { br: 24, bl: 24 });
-  ctx.fill();
+  // ========== 华尔街大宗商品行情底图 + 黑金报头 ==========
+  drawWsPaperBg(ctx, W, H, headerH, 'WALL STREET COMMODITIES DESK');
 
   const avatarSize = 72, avatarX = pad + 10, avatarY = (headerH - avatarSize) / 2, ringW = 5;
   ctx.fillStyle = '#ffffff';
@@ -4809,34 +4805,9 @@ async function generateSiteShareImage() {
   const ctx = l10nCtx(canvas.getContext('2d'));   // 文案按当前语言自动翻译（英文界面出英文图）
   ctx.scale(2, 2);
 
-  // 背景（底色 + 背景图虚化衬底）
-  ctx.fillStyle = '#f4f7fb';
-  ctx.fillRect(0, 0, W, H);
-  const bgImg = await loadShareImg('/bg-share.png', 3000);
-  if (bgImg) drawCoverImage(ctx, bgImg, W, H, 0.10, 6);
-
-  // 装饰网格
-  ctx.fillStyle = 'rgba(148,163,184,0.10)';
-  for (let gx = 24; gx < W; gx += 32) {
-    for (let gy = 24; gy < headerH - 24; gy += 32) {
-      ctx.beginPath(); ctx.arc(gx, gy, 1.2, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  // 全图幻影 K 线水印（淡蓝紫，半透明，营造幽灵感；白卡半透明会微微透出）
-  drawGhostKline(ctx, W, H, { top: headerH + 36, bottom: H - footerH, padX: pad, bars: 62, alpha: 0.06, up: '#3b82f6', down: '#8b5cf6', lineOnly: false });
-
-  // 头部渐变
-  const grad = ctx.createLinearGradient(0, 0, W, headerH);
-  grad.addColorStop(0, '#0f172a');
-  grad.addColorStop(0.45, '#1e40af');
-  grad.addColorStop(1, '#7c3aed');
-  ctx.fillStyle = grad;
-  roundRect(ctx, 0, 0, W, headerH, { br: 24, bl: 24 });
-  ctx.fill();
-
-  // 头部幻影 K 线（白色半透明，banner 装饰）
-  drawGhostKline(ctx, W, headerH, { top: 46, bottom: headerH - 18, padX: pad, bars: 40, alpha: 0.11, up: '#ffffff', down: '#ffffff', lineOnly: false });
+  // 华尔街全站行情简报底图 + 黑金报头
+  drawWsPaperBg(ctx, W, H, headerH, 'WALL STREET MARKET TERMINAL');
+  drawGhostKline(ctx, W, H, { top: headerH + 36, bottom: H - footerH, padX: pad, bars: 62, alpha: 0.055, up: '#b8821d', down: '#64748b', lineOnly: false });
 
   // 头像参数
   const avatarSize = 84;
@@ -5169,16 +5140,29 @@ async function generateSiteShareImage() {
 }
 
 // ---------------- 单条新闻分享 ----------------
-function openNewsShare(idx) {
-  let list = S.news || [];
-  if (S.newsFilter === 'important') {
-    list = list.filter(x => x.important);
+function openNewsShare(idxOrItem, e) {
+  if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+  let item = null;
+  if (idxOrItem && typeof idxOrItem === 'object') {
+    item = idxOrItem;
+  } else {
+    let list = S.news || [];
+    if (S.newsFilter === 'important') {
+      list = list.filter(x => x.important);
+    }
+    item = list[idxOrItem];
   }
-  const item = list[idx];
   if (!item) return;
   S.shareNews = item;
   S.shareContext = 'news';
+  const pop = $('#globalSharePop');
+  if (pop && !pop.hidden) {
+    // 浮层已打开时直接刷新为当前快讯海报，不意外关闭
+    switchShareMode('image');
+    return;
+  }
   toggleGlobalShare();
+  switchShareMode('image');
 }
 
 // ---------------- K线个股分享 ----------------
@@ -5292,6 +5276,176 @@ function startUsannTimer() {
   S.usannTimer = setInterval(() => { if (S.view === 'usann' && !document.hidden) loadUsann(true); }, 300000);
 }
 function stopUsannTimer() { if (S.usannTimer) { clearInterval(S.usannTimer); S.usannTimer = null; } }
+
+/* ================= 7×24 全球财经实时电报（华尔街见闻 + 新浪7×24） ================= */
+S.wire24 = null;
+S.wire24Filter = 'all';
+S.wire24Search = '';
+S.wire24Timer = null;
+S.wire24HeroIdx = 0;
+S.wire24HeroTimer = null;
+
+async function loadWire24(force) {
+  if (S.wire24 && !force) { renderWire24(); return; }
+  const st = $('#w24Status');
+  if (st && force) st.textContent = '同步中…';
+  try {
+    S.wire24 = await api('/api/wire24' + (force ? '?force=1' : ''));
+  } catch (e) {
+    if (!S.wire24) S.wire24 = { ok: false, data: [] };
+  }
+  renderWire24();
+}
+
+function startWire24Timer() {
+  stopWire24Timer();
+  S.wire24Timer = setInterval(() => {
+    if (S.view === 'wire24' && !document.hidden) loadWire24(true);
+  }, 15000);
+  S.wire24HeroTimer = setInterval(() => {
+    if (S.view === 'wire24' && !document.hidden && S._w24HeroItems && S._w24HeroItems.length > 1) {
+      S.wire24HeroIdx = (S.wire24HeroIdx + 1) % S._w24HeroItems.length;
+      paintWire24HeroSlide();
+    }
+  }, 6000);
+}
+function stopWire24Timer() {
+  if (S.wire24Timer) { clearInterval(S.wire24Timer); S.wire24Timer = null; }
+  if (S.wire24HeroTimer) { clearInterval(S.wire24HeroTimer); S.wire24HeroTimer = null; }
+}
+
+function paintWire24HeroSlide() {
+  const items = S._w24HeroItems || [];
+  const hero = $('#w24Hero');
+  if (!hero || !items.length) { if (hero) hero.hidden = true; return; }
+  hero.hidden = false;
+  const idx = S.wire24HeroIdx % items.length;
+  const it = items[idx];
+  const headline = tw(it.title || (it.content || '').slice(0, 44));
+  const sub = tw(it.title ? (it.content || '') : (it.content || '').slice(44));
+  setTxt($('#w24HeroTitle'), headline);
+  setTxt($('#w24HeroSub'), sub.slice(0, 96) + (sub.length > 96 ? '…' : ''));
+  setTxt($('#w24HeroSrc'), it.source || 'LIVE');
+  setTxt($('#w24HeroTime'), (it.date ? it.date.slice(5) + ' ' : '') + (it.time || ''));
+  const dots = $('#w24HeroDots');
+  if (dots) {
+    dots.innerHTML = items.map((_, i) => `<button class="w24-dot${i === idx ? ' active' : ''}" data-hi="${i}" aria-label="第${i + 1}条"></button>`).join('');
+  }
+}
+
+function renderWire24() {
+  const panel = $('#wire24Panel');
+  const listEl = $('#wire24List');
+  const emptyEl = $('#wire24Empty');
+  if (!panel || !listEl) return;
+
+  if (panel.dataset.bound !== '1') {
+    panel.dataset.bound = '1';
+    const fbar = $('#w24Filters');
+    if (fbar) {
+      fbar.addEventListener('click', e => {
+        const b = e.target.closest('.w24-navtab');
+        if (!b) return;
+        S.wire24Filter = b.dataset.wf || 'all';
+        fbar.querySelectorAll('.w24-navtab').forEach(x => x.classList.toggle('active', x === b));
+        renderWire24();
+      });
+    }
+    const si = $('#w24Search');
+    if (si) si.addEventListener('input', e => { S.wire24Search = (e.target.value || '').trim().toLowerCase(); renderWire24(); });
+    const dots = $('#w24HeroDots');
+    if (dots) {
+      dots.addEventListener('click', e => {
+        const d = e.target.closest('.w24-dot');
+        if (!d) return;
+        S.wire24HeroIdx = +d.dataset.hi || 0;
+        paintWire24HeroSlide();
+      });
+    }
+    const hshare = $('#w24HeroShare');
+    if (hshare) {
+      hshare.addEventListener('click', e => {
+        const items = S._w24HeroItems || [];
+        const item = items[S.wire24HeroIdx % (items.length || 1)];
+        if (item) openNewsShare({
+          title: item.title || item.content.slice(0, 48),
+          summary: item.content,
+          source: item.source,
+          time: item.date + ' ' + item.time,
+          important: item.important,
+          url: item.url
+        }, e);
+      });
+    }
+    listEl.addEventListener('click', e => {
+      const sbtn = e.target.closest('.w24-share');
+      if (sbtn) {
+        e.stopPropagation();
+        const idx = +sbtn.dataset.idx;
+        const item = (S._w24Shown || [])[idx];
+        if (item) openNewsShare({
+          title: item.title || item.content.slice(0, 48),
+          summary: item.content,
+          source: item.source,
+          time: item.date + ' ' + item.time,
+          important: item.important,
+          url: item.url
+        }, e);
+      }
+    });
+  }
+
+  const d = S.wire24 || { data: [], updatedAt: '' };
+  const all = d.data || [];
+  const cntEl = $('#wire24Count');
+  if (cntEl) cntEl.textContent = all.length || '—';
+  const st = $('#w24Status');
+  if (st) st.textContent = (d.updatedAt ? ('更新 ' + d.updatedAt) : '') + ` · ${all.length} 条`;
+
+  // 焦点头图：优先取带标题或加红的重要快讯前 6 条
+  const impFirst = all.filter(x => x.important || x.title).slice(0, 6);
+  S._w24HeroItems = impFirst.length ? impFirst : all.slice(0, 6);
+  paintWire24HeroSlide();
+
+  let rows = all;
+  if (S.wire24Filter === 'important') rows = rows.filter(x => x.important);
+  else if (S.wire24Filter === 'wscn') rows = rows.filter(x => x.srcKey === 'wscn');
+  else if (S.wire24Filter === 'sina') rows = rows.filter(x => x.srcKey === 'sina');
+  if (S.wire24Search) {
+    const kw = S.wire24Search;
+    rows = rows.filter(x => ((x.title || '') + ' ' + (x.content || '') + ' ' + (x.source || '')).toLowerCase().includes(kw));
+  }
+  S._w24Shown = rows;
+
+  if (!rows.length) {
+    listEl.innerHTML = '';
+    if (emptyEl) emptyEl.hidden = false;
+    return;
+  }
+  if (emptyEl) emptyEl.hidden = true;
+
+  listEl.innerHTML = rows.map((x, idx) => {
+    const impCls = x.important ? ' is-imp' : '';
+    const srcCls = x.srcKey === 'wscn' ? 'wscn' : 'sina';
+    const titleHtml = x.title ? `<div class="w24-item-title">${tw(x.title)}</div>` : '';
+    const contentHtml = x.content ? `<div class="w24-item-body">${tw(x.content)}</div>` : '';
+    return `<div class="w24-tl-row${impCls}">
+      <div class="w24-tl-rail">
+        <span class="w24-tl-node"></span>
+        <span class="w24-tl-time">${(x.time || '—').slice(0, 5)}</span>
+      </div>
+      <div class="w24-tl-card">
+        <div class="w24-tl-meta">
+          <span class="w24-src ${srcCls}">${x.source || ''}</span>
+          <span class="w24-tl-sec">${x.time || ''}</span>
+          ${x.important ? '<span class="w24-imp-tag">重磅</span>' : ''}
+          <button class="w24-share" data-idx="${idx}" title="生成华尔街快讯分享图">📤 分享海报</button>
+        </div>
+        ${titleHtml}${contentHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
 
 function uaTypeClass(w) {
   return w <= 0 ? 'ua-t8k' : (w <= 2 ? 'ua-tmid' : (w <= 4 ? 'ua-tlow' : 'ua-tins'));
@@ -5882,15 +6036,8 @@ async function generateXnewsShareImage() {
   const ctx = l10nCtx(canvas.getContext("2d"));
   ctx.scale(2, 2);
   ctx.textBaseline = "alphabetic";
-  // 背景
-  ctx.fillStyle = "#f4f7fb"; ctx.fillRect(0, 0, W, H);
-  const bgImg = await loadShareImg("/bg-share.png", 3000);
-  if (bgImg) drawCoverImage(ctx, bgImg, W, H, 0.10, 6);
-  // 头部
-  const grad = ctx.createLinearGradient(0, 0, W, headerH);
-  grad.addColorStop(0, "#0f172a"); grad.addColorStop(0.5, "#334155"); grad.addColorStop(1, "#0f172a");
-  ctx.fillStyle = grad;
-  roundRect(ctx, 0, 0, W, headerH, { br: 24, bl: 24 }); ctx.fill();
+  // 华尔街 X 资讯简报底图 + 黑金报头
+  drawWsPaperBg(ctx, W, H, headerH, 'WALL STREET SOCIAL WIRE');
   const avatarSize = 64, avatarX = pad + 10, avatarY = (headerH - avatarSize) / 2;
   const avatarImg = await loadShareImg("/avatar-share.jpg", 3000);
   if (avatarImg) {
@@ -5984,43 +6131,69 @@ function generateKlShareImage() {
   const preview = $('#shareImagePreview');
   preview.innerHTML = '<div class="share-img-loading">' + t('share.gen.loading') + '</div>';
   try {
-  const fontStack = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+  // 专业财经海报字体栈：告别 Consolas 代码字体，改用金融数字体 (Oswald/DIN/Inter) + 华尔街报头衬线 (Playfair) + 思源黑体
+  const fontStack = '"Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif';
+  const numStack  = '"Oswald", "DIN Alternate", "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+  const mastStack = '"Playfair Display", Georgia, "Times New Roman", serif';
   const k = S.shareKl || {};
   const code = k.code || '—';
-  const bare = String(code).replace(/^(sh|sz|bj|hk|us|idx_|hf_)/i, '').toUpperCase();
-  // 自选表里美股名是中文字（如「英伟达」）。英文界面下若名称仍是中文，退化为代码，避免中英混排
+  const bare = String(code).replace(/^(sh|sz|bj|hk|us|idx_|hf_|nf_|fx_)/i, '').toUpperCase();
   const rawName = k.name || code;
   const name = (((window.__lang || 'zh-CN') === 'en') && /[\u4e00-\u9fff]/.test(rawName)) ? (bare || rawName) : tw(rawName);
   const sym = k.currency === 'USD' ? '$' : (k.currency === 'HKD' ? 'HK$' : '¥');
-  const price = (k.price != null) ? (sym + k.price) : '—';
-  const up = (k.change != null && k.change >= 0);
+  const fmtMoney = v => {
+    if (v == null || v === '' || isNaN(Number(v))) return '—';
+    const n = Number(v);
+    const dec = Math.abs(n) < 10 ? 3 : 2;
+    return sym + n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  };
+  const price = fmtMoney(k.price);
+  const up = (k.change != null && Number(k.change) >= 0);
   const pctStr = (k.changePct != null) ? fmtSigned(k.changePct, 2) + '%' : '—';
   const changeStr = (k.change != null)
-    ? `${k.change >= 0 ? '+' : ''}${k.change}  (${pctStr})`
+    ? `${Number(k.change) >= 0 ? '+' : ''}${Number(k.change).toFixed(2)}   ${pctStr}`
     : '—';
-  const tag = (code || '').replace(/^(sh|sz|bj|hk|us|idx_|hf_)/i, '').toUpperCase();
-  const green = '#10b981', red = '#ef4444';
-  const accent = up ? green : red;
+  const tag = bare || '—';
+  const mktBadge = (k.currency === 'USD' ? 'US' : (k.currency === 'HKD' ? 'HK' : 'CN'));
+  const accent = up ? '#d93025' : '#0b8a5f';
+  const gold = '#c8942f';
 
-  // 画布布局
-  const W = 900, pad = 32;
-  const topH = 232;            // 顶部信息条（加大字号后需要更高）
-  const shotGap = 20;
-  const footerH = 86;
+  // 自适应画布主题：浅色/奶油盘面配「华尔街日报象牙白研报风」，深色盘面配「彭博黑金终端风」，不再黑白割裂
+  const lightChart = !isDark();
+  const P = lightChart ? {
+    cardBg: '#ffffff', cardBorder: '#e2d9c5', subText: '#645c4c', mainText: '#111418',
+    ohlcBg: '#ffffff', ohlcBorder: '#e2d9c5', chartBorder: '#d8ceb8', paneGapCol: '#e5dcc8',
+    badgeBg: 'rgba(200,148,47,0.12)', badgeBorder: 'rgba(200,148,47,0.45)', badgeTxt: '#926410',
+    liveBg: '#f6f2e8', liveBorder: '#dfd6c2', liveTxt: '#474035',
+    footLine: 'rgba(169,117,26,0.28)', footName: '#111418', footQuote: '#5a5244', footDisc: '#8a8070'
+  } : {
+    cardBg: '#101724', cardBorder: '#1f2b3f', subText: '#8b9bb4', mainText: '#f8fafc',
+    ohlcBg: '#101724', ohlcBorder: '#1f2b3f', chartBorder: '#26334a', paneGapCol: '#2a2e39',
+    badgeBg: 'rgba(212,160,58,0.14)', badgeBorder: 'rgba(212,160,58,0.42)', badgeTxt: '#f0c96b',
+    liveBg: 'rgba(255,255,255,0.05)', liveBorder: '#26344d', liveTxt: '#cbd5e1',
+    footLine: 'rgba(212,160,58,0.26)', footName: '#f8fafc', footQuote: '#94a3b8', footDisc: '#64748b'
+  };
+
+  const W = 940, pad = 34;
+  const mastH = 52;
+  const headH = 118;
+  const gap = 16;
+  const ohlcH = 74;
+  const footerH = 74;
 
   // 截取所有可见 pane（主图 + 成交量 + RSI）
   const shotW = W - pad * 2;
-  const paneGap = 6;
+  const paneGap = 2;
   const paneShots = [];
   let shotH = 0;
   try {
     if (typeof TV !== 'undefined' && TV && TV.main && typeof TV.main.takeScreenshot === 'function') {
       const panes = [
-        { chart: TV.main, weight: 3 },
-        { chart: TV.vol, weight: 1 },
+        { chart: TV.main, weight: 3.2 },
+        { chart: TV.vol, weight: 1.0 },
       ];
       const showRsi = TV.rsi && !$('#tvRsi').hidden;
-      if (showRsi) panes.push({ chart: TV.rsi, weight: 1 });
+      if (showRsi) panes.push({ chart: TV.rsi, weight: 1.0 });
       panes.forEach(p => {
         if (!p.chart || typeof p.chart.takeScreenshot !== 'function') return;
         const c = p.chart.takeScreenshot();
@@ -6029,232 +6202,211 @@ function generateKlShareImage() {
         paneShots.push({ canvas: c, scale, h: c.height * scale, weight: p.weight });
       });
     }
-  } catch (e) { /* 截图失败下面兜底 */ }
+  } catch (e) {}
 
   if (paneShots.length) {
     const totalWeight = paneShots.reduce((s, p) => s + p.weight, 0);
-    const baseH = Math.max(360, Math.min(560, paneShots.reduce((s, p) => s + p.h, 0)));
+    const baseH = Math.max(390, Math.min(540, paneShots.reduce((s, p) => s + p.h, 0)));
     paneShots.forEach(p => { p.drawH = baseH * (p.weight / totalWeight); });
     shotH = paneShots.reduce((s, p) => s + p.drawH, 0) + (paneShots.length - 1) * paneGap;
   } else {
-    shotH = 320;
+    shotH = 340;
   }
 
-  const H = topH + shotGap + shotH + shotGap + footerH;
+  const H = mastH + gap + headH + gap + shotH + gap + ohlcH + gap + footerH + 14;
 
   const canvas = document.createElement('canvas');
   canvas.width = W * 2;
   canvas.height = H * 2;
-  const ctx = l10nCtx(canvas.getContext('2d'));   // 文案按当前语言自动翻译（英文界面出英文图）
+  const ctx = l10nCtx(canvas.getContext('2d'));
   ctx.scale(2, 2);
 
-  function drawAll(bgImg) {
-    // ===== 主背景：深蓝紫渐变 =====
-    const bgGrad = ctx.createLinearGradient(0, 0, W * 0.6, H);
-    bgGrad.addColorStop(0, '#1e1b4b');
-    bgGrad.addColorStop(0.5, '#13174a');
-    bgGrad.addColorStop(1, '#0a0e27');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
-
-    // 用户背景图（极淡）
-    if (bgImg) drawCoverImage(ctx, bgImg, W, H, 0.06, 6);
-
-    // 顶部光晕（随涨跌色）
-    const glow = ctx.createRadialGradient(W * 0.85, 0, 30, W * 0.85, 0, 460);
-    glow.addColorStop(0, up ? 'rgba(16,185,129,0.20)' : 'rgba(239,68,68,0.20)');
-    glow.addColorStop(1, 'rgba(10,14,39,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, topH);
-
-    // 全图细密网格（终端质感）
-    ctx.strokeStyle = 'rgba(255,255,255,0.025)';
-    ctx.lineWidth = 1;
-    for (let gx = 0; gx <= W; gx += 32) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
-    for (let gy = 0; gy <= H; gy += 32) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
-
-    // ===== 顶部信息卡（半透明玻璃）=====
-    const cardX = pad, cardY = 22, cardW = W - pad * 2, cardH = topH - 32;
-
-    // 卡背景
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    roundRect(ctx, cardX, cardY, cardW, cardH, 18);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
-    ctx.lineWidth = 1; ctx.stroke();
-
-    // 左侧装饰条（涨/跌色）
-    ctx.fillStyle = accent;
-    roundRect(ctx, cardX + 18, cardY + 24, 5, cardH - 48, 3);
-    ctx.fill();
-
-    // 左：代码 + 名称（顶部）
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    const leftX = cardX + 38;
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = `bold 36px ${fontStack}`;   // 股票名加大（原 30px）
-    let dName = name;
-    const nameMaxW = cardW - 320;   // 价格区左移到中部后，名称区可用宽度也收窄
-    while (dName.length > 1 && ctx.measureText(dName).width > nameMaxW) dName = dName.slice(0, -1);
-    if (dName !== name) dName += '…';
-    ctx.fillText(dName, leftX, cardY + 44);
-
-    // 代码胶囊（紧贴名称下方）
-    ctx.font = `bold 14px ${fontStack}`;   // 代码胶囊加大（原 12px）
-    const tagText = tag;
-    const tagW = ctx.measureText(tagText).width + 22;
-    const tagH = 28;
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
-    roundRect(ctx, leftX, cardY + 62, tagW, tagH, 14);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.20)';
-    ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = '#cbd5e1';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(tagText, leftX + tagW / 2, cardY + 62 + tagH / 2);
-
-    // 头像 + 署名 + 名言（左下角）
-    const avatarSize = 52;   // 头像稍大（原 44）
-    const avatarX = leftX;
-    const avatarY = cardY + cardH - avatarSize - 16;
-    drawAvatarPlaceholder(ctx, avatarX, avatarY, avatarSize, fontStack);
-
-    const byX = avatarX + avatarSize + 12;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.font = `bold 19px ${fontStack}`;   // 署名再加大（原 16px）
-    ctx.fillStyle = '#f1f5f9';
-    ctx.fillText('By 財報小動作', byX, avatarY + 22);
-
-    const quoteText = tw(randomShareQuote());
-    ctx.font = `16px ${fontStack}`;   // 名言再加大（原 13px）
-    ctx.fillStyle = '#cbd5e1';
-    const qMaxW = cardW - 320;
-    const qDraw = truncateText(ctx, quoteText, qMaxW);
-    ctx.fillText(qDraw, byX, avatarY + 46);
-
-    // 右：实时价格 + 涨跌胶囊（顶部）— 大幅左移到卡中部（用户偏好）
-    const priceX = cardX + cardW - 220;
-    ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
-
-    // 周期 + LIVE 小标识
-    const period = (k.period || '1D').toUpperCase();
-    ctx.font = `bold 11px ${fontStack}`;
-    const plW = ctx.measureText(period).width + 28;
-    const plH = 22;
-    const plX = priceX - plW;
-    const plY = cardY + 22;
-    roundRect(ctx, plX, plY, plW, plH, 11);
-    ctx.fillStyle = up ? 'rgba(16,185,129,0.18)' : 'rgba(239,68,68,0.18)';
-    ctx.fill();
-    ctx.strokeStyle = up ? 'rgba(16,185,129,0.45)' : 'rgba(239,68,68,0.45)';
-    ctx.lineWidth = 1; ctx.stroke();
-    // 圆点
-    ctx.beginPath();
-    ctx.arc(plX + 12, plY + plH / 2, 3, 0, Math.PI * 2);
-    ctx.fillStyle = accent; ctx.fill();
-    ctx.fillStyle = accent;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(period, plX + plW / 2 + 6, plY + plH / 2);
-
-    // 价格大字
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `bold 46px ${fontStack}`;
-    ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(price, priceX, cardY + 62);
-
-    // 涨跌胶囊
-    if (changeStr !== '—') {
-      ctx.font = `bold 14px ${fontStack}`;
-      const cBadgeText = changeStr;
-      const cBadgeW = ctx.measureText(cBadgeText).width + 30;
-      const cBadgeH = 32;
-      const cBadgeX = priceX - cBadgeW;
-      const cBadgeY = cardY + 78;
-      // 阴影
-      ctx.save();
-      ctx.shadowColor = accent;
-      ctx.shadowBlur = 16;
-      roundRect(ctx, cBadgeX, cBadgeY, cBadgeW, cBadgeH, 16);
-      ctx.fillStyle = accent;
-      ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(cBadgeText, cBadgeX + cBadgeW / 2, cBadgeY + cBadgeH / 2 + 1);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  function drawAll() {
+    // 1. 背景（浅色盘面用华尔街象牙研报纸 + 黑金报头；深色盘面用彭博黑金底图）
+    if (lightChart) {
+      drawWsPaperBg(ctx, W, H, mastH, '');
+    } else {
+      drawWsDarkBg(ctx, W, H, accent);
+      ctx.fillStyle = '#0c121e';
+      ctx.fillRect(0, 3, W, mastH - 3);
+      ctx.fillStyle = 'rgba(212,160,58,0.45)';
+      ctx.fillRect(0, mastH - 1.5, W, 1.5);
     }
 
-    // ===== 中部 K 线图卡 =====
-    const shotY = topH + shotGap;
-    const shotCardX = pad, shotCardY = shotY, shotCardW = W - pad * 2, shotCardH = shotH;
+    // 2. 华尔街报头栏（Playfair Display 衬线英文报头 + 现代数字时间）
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f0c96b';
+    ctx.font = `800 15px ${mastStack}`;
+    ctx.fillText('WALL STREET MARKET BRIEF', pad, mastH / 2 + 1);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.04)';
-    roundRect(ctx, shotCardX, shotCardY, shotCardW, shotCardH, 16);
+    const period = (k.period || '1D').toUpperCase();
+    const nowStr = new Date().toLocaleString('zh-CN', { hour12: false }).slice(0, 16);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = `600 12.5px ${fontStack}`;
+    ctx.fillText(`${period}  ·  ${nowStr}`, W - pad, mastH / 2 + 1);
+
+    // 3. 标的报价卡（华尔街投研排版：左中文名 + 徽章，右大号金融数字体报价 + 涨跌条）
+    const cardX = pad, cardY = mastH + gap, cardW = W - pad * 2, cardH = headH;
+    ctx.fillStyle = P.cardBg;
+    roundRect(ctx, cardX, cardY, cardW, cardH, 8);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.strokeStyle = P.cardBorder;
+    ctx.lineWidth = 1; ctx.stroke();
+
+    // 左侧金色竖条
+    ctx.fillStyle = gold;
+    roundRect(ctx, cardX + 16, cardY + 20, 4, cardH - 40, 2);
+    ctx.fill();
+
+    // 左栏：标的中文名
+    const leftX = cardX + 32;
+    const nameMaxW = cardW - 350;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = P.mainText;
+    ctx.font = `800 30px ${fontStack}`;
+    ctx.fillText(truncateText(ctx, name, nameMaxW), leftX, cardY + 52);
+
+    // 代码徽章（Inter 现代黑体，告别带斜线 0 的 Consolas）
+    ctx.font = `700 13px ${fontStack}`;
+    const pillTxt = `${tag} · ${mktBadge}`;
+    const pillW = ctx.measureText(pillTxt).width + 22;
+    const pillY = cardY + 70;
+    roundRect(ctx, leftX, pillY, pillW, 26, 4);
+    ctx.fillStyle = P.badgeBg; ctx.fill();
+    ctx.strokeStyle = P.badgeBorder; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = P.badgeTxt;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(pillTxt, leftX + pillW / 2, pillY + 13);
+
+    // 周期 LIVE 胶囊
+    const pdX = leftX + pillW + 10;
+    ctx.font = `700 12px ${fontStack}`;
+    const pdW = ctx.measureText(period + ' LIVE').width + 24;
+    roundRect(ctx, pdX, pillY, pdW, 26, 4);
+    ctx.fillStyle = P.liveBg; ctx.fill();
+    ctx.strokeStyle = P.liveBorder; ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(pdX + 11, pillY + 13, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = accent; ctx.fill();
+    ctx.fillStyle = P.liveTxt;
+    ctx.textAlign = 'left';
+    ctx.fillText(period + ' LIVE', pdX + 19, pillY + 13.5);
+
+    // 右栏：大号高瘦财经数字体报价（Oswald / DIN Alternate）
+    const rightX = cardX + cardW - 22;
+    ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = P.mainText;
+    ctx.font = `700 44px ${numStack}`;
+    ctx.fillText(price, rightX, cardY + 58);
+
+    if (changeStr !== '—') {
+      ctx.font = `700 15px ${numStack}`;
+      const cbW = ctx.measureText(changeStr).width + 28;
+      const cbH = 28;
+      const cbX = rightX - cbW;
+      const cbY = cardY + 70;
+      roundRect(ctx, cbX, cbY, cbW, cbH, 4);
+      ctx.fillStyle = accent; ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(changeStr, cbX + cbW / 2, cbY + cbH / 2 + 0.5);
+    }
+
+    // 4. K 线图表画框
+    const shotY = cardY + cardH + gap;
+    ctx.fillStyle = lightChart ? '#fffcf2' : '#131722';
+    roundRect(ctx, pad, shotY, shotW, shotH, 8);
+    ctx.fill();
+    ctx.strokeStyle = P.chartBorder;
     ctx.lineWidth = 1; ctx.stroke();
 
     if (paneShots.length) {
       ctx.save();
-      roundRect(ctx, shotCardX + 1, shotCardY + 1, shotCardW - 2, shotCardH - 2, 15);
+      roundRect(ctx, pad + 1, shotY + 1, shotW - 2, shotH - 2, 7);
       ctx.clip();
-      let py = shotCardY + 1;
+      let py = shotY + 1;
       paneShots.forEach((p, i) => {
         if (i > 0) {
-          ctx.fillStyle = 'rgba(255,255,255,0.05)';
-          ctx.fillRect(shotCardX + 1, py, shotCardW - 2, paneGap);
+          ctx.fillStyle = P.paneGapCol;
+          ctx.fillRect(pad + 1, py, shotW - 2, paneGap);
           py += paneGap;
         }
-        ctx.drawImage(p.canvas, shotCardX + 1, py, shotW, p.drawH);
+        ctx.drawImage(p.canvas, pad + 1, py, shotW - 2, p.drawH);
         py += p.drawH;
       });
       ctx.restore();
     } else {
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = P.subText;
       ctx.font = `14px ${fontStack}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('（当前 K 线图）', W / 2, shotY + shotH / 2);
     }
 
-    // ===== 底部 OHLC + 免责声明 =====
-    const footerY = shotY + shotH + shotGap;
-
+    // 5. 四联 OHLC 机构关键指标卡（Oswald 金融数字体 + 干练中英文小标）
+    const ohlcY = shotY + shotH + gap;
     const ohlc = [
-      { l: t('th.open', '今开'),  v: (k.open != null) ? (sym + k.open) : '—' },
-      { l: t('th.high', '最高'),  v: (k.high != null) ? (sym + k.high) : '—' },
-      { l: t('th.low',  '最低'),  v: (k.low != null)  ? (sym + k.low)  : '—' },
-      { l: t('th.preClose', '昨收'), v: (k.preClose != null) ? (sym + k.preClose) : '—' },
+      { en: 'OPEN', l: t('th.open', '今开'), v: fmtMoney(k.open) },
+      { en: 'HIGH', l: t('th.high', '最高'), v: fmtMoney(k.high) },
+      { en: 'LOW',  l: t('th.low',  '最低'), v: fmtMoney(k.low) },
+      { en: 'PREV', l: t('th.preClose', '昨收'), v: fmtMoney(k.preClose) },
     ];
-    const ohlcW = (W - pad * 2 - 12) / 4;
+    const ohlcW = (shotW - 30) / 4;
     ohlc.forEach((c, i) => {
-      const cx = pad + i * (ohlcW + 4);
-      ctx.fillStyle = 'rgba(255,255,255,0.05)';
-      roundRect(ctx, cx, footerY, ohlcW, footerH - 18, 10);
+      const cx = pad + i * (ohlcW + 10);
+      ctx.fillStyle = P.ohlcBg;
+      roundRect(ctx, cx, ohlcY, ohlcW, ohlcH, 6);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.strokeStyle = P.ohlcBorder;
       ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = `11px ${fontStack}`;
+
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      ctx.fillText(c.l, cx + 14, footerY + 18);
-      ctx.fillStyle = '#f1f5f9';
-      ctx.font = `bold 19px ${fontStack}`;
-      ctx.fillText(c.v, cx + 14, footerY + 46);
+      ctx.fillStyle = P.subText;
+      ctx.font = `700 11px ${fontStack}`;
+      ctx.fillText(`${c.en}  ${c.l}`, cx + 14, ohlcY + 24);
+      ctx.fillStyle = P.mainText;
+      ctx.font = `600 24px ${numStack}`;
+      ctx.fillText(c.v, cx + 14, ohlcY + 56);
     });
 
-    // 免责声明
-    ctx.fillStyle = '#64748b';
-    ctx.font = `10px ${fontStack}`;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText('数据来自实时行情 · 仅供参考，不构成投资建议', pad, footerY + footerH - 6);
+    // 6. 底部华尔街署名与格言栏（严格测宽，杜绝文字紧贴）
+    const footY = ohlcY + ohlcH + gap;
+    ctx.strokeStyle = P.footLine;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad, footY); ctx.lineTo(W - pad, footY); ctx.stroke();
 
-    // 加载真实头像并覆盖绘制，完成后出图（带超时兜底）
+    const avatarSize = 46;
+    const avatarX = pad;
+    const avatarY = footY + 14;
+    drawAvatarPlaceholder(ctx, avatarX, avatarY, avatarSize, fontStack);
+
+    const byX = avatarX + avatarSize + 14;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = P.footName;
+    ctx.font = `700 16px ${fontStack}`;
+    const byName = 'By 財報小動作';
+    ctx.fillText(byName, byX, avatarY + 20);
+    const byW = ctx.measureText(byName).width;
+    ctx.fillStyle = gold;
+    ctx.font = `700 12px ${fontStack}`;
+    ctx.fillText('·  看盘STOCKS', byX + byW + 10, avatarY + 20);
+
+    const quoteText = tw(randomShareQuote());
+    ctx.font = `13px ${fontStack}`;
+    ctx.fillStyle = P.footQuote;
+    ctx.fillText(truncateText(ctx, quoteText, shotW - 320), byX, avatarY + 42);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = P.footDisc;
+    ctx.font = `11.5px ${fontStack}`;
+    ctx.fillText('数据来自实时行情 · 仅供参考，不构成投资建议', W - pad, avatarY + 42);
+
     loadShareImg('/avatar-share.jpg', 3000).then(img => {
       if (img) {
         ctx.save();
         ctx.beginPath();
         ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2 + 2, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.fillStyle = gold; ctx.fill();
         ctx.beginPath();
         ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2);
         ctx.closePath(); ctx.clip();
@@ -6271,16 +6423,14 @@ function generateKlShareImage() {
     klFinalized = true;
     canvas.style.width = '100%';
     canvas.style.maxWidth = '420px';
-    canvas.style.borderRadius = '18px';
-    canvas.style.boxShadow = '0 20px 60px rgba(0,0,0,.55), 0 4px 16px rgba(99,102,241,.15)';
+    canvas.style.borderRadius = '10px';
+    canvas.style.boxShadow = '0 16px 48px rgba(0,0,0,.35), 0 0 0 1px rgba(200,148,47,.25)';
     preview.innerHTML = '';
     preview.appendChild(canvas);
     S.shareCanvas = canvas;
   }
 
-  // 先加载背景图，再开始绘制（3秒兜底：背景图卡住时直接无背景出图）
-  loadShareImg('/bg-share.png', 3000).then(bg => drawAll(bg || null));
-  // 总兜底：4.5 秒内无论图片状态如何都出图，杜绝“正在生成图片…”卡死
+  drawAll();
   setTimeout(() => { if (!klFinalized) finalize(); }, 4500);
   } catch (err) {
     console.error('generateKlShareImage error:', err);
@@ -6324,49 +6474,30 @@ async function generateNewsShareImage() {
   const ctx = l10nCtx(canvas.getContext('2d'));   // 文案按当前语言自动翻译（英文界面出英文图）
   ctx.scale(2, 2);
 
-  // ---------- 背景（深色渐变 + 背景图虚化衬底） ----------
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-  bgGrad.addColorStop(0, '#080c14');
-  bgGrad.addColorStop(0.45, '#0b1222');
-  bgGrad.addColorStop(1, '#0a0f1a');
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, W, H);
-  const bgImg = await loadShareImg('/bg-share.png', 3000);
-  if (bgImg) drawCoverImage(ctx, bgImg, W, H, 0.08, 6);
-
-  // 顶部光晕
-  const glow = ctx.createRadialGradient(W * 0.72, -90, 20, W * 0.72, -90, 520);
-  glow.addColorStop(0, 'rgba(59,130,246,0.20)');
-  glow.addColorStop(0.4, 'rgba(99,102,241,0.10)');
-  glow.addColorStop(1, 'rgba(11,15,25,0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
-
-  // 背景 K 线剪影（贯穿整个底图）
+  // ---------- 华尔街黑金突发资讯底图 + 报头 ----------
+  drawWsDarkBg(ctx, W, H, '#d4a03a');
   drawKlineSilhouette(ctx, W, H);
 
-  // 细密网格
-  ctx.strokeStyle = 'rgba(148,163,184,0.04)';
-  ctx.lineWidth = 1;
-  for (let gx = 0; gx <= W; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
-  for (let gy = 0; gy <= H; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
-
-  // ---------- 头部 ----------
   const headerGrad = ctx.createLinearGradient(0, 0, W, headerH);
-  headerGrad.addColorStop(0, 'rgba(15,23,42,0.95)');
-  headerGrad.addColorStop(0.6, 'rgba(30,58,138,0.85)');
-  headerGrad.addColorStop(1, 'rgba(76,29,149,0.75)');
+  headerGrad.addColorStop(0, '#0a0f18');
+  headerGrad.addColorStop(0.55, '#121b2d');
+  headerGrad.addColorStop(1, '#0c1320');
   ctx.fillStyle = headerGrad;
-  roundRect(ctx, 0, 0, W, headerH, { br: 32, bl: 32 });
-  ctx.fill();
+  ctx.fillRect(0, 3, W, headerH - 3);
 
-  // 头部装饰细线
-  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(212,160,58,0.45)';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(pad, headerH - 1);
-  ctx.lineTo(W - pad, headerH - 1);
+  ctx.moveTo(0, headerH - 1);
+  ctx.lineTo(W, headerH - 1);
   ctx.stroke();
+
+  ctx.save();
+  ctx.fillStyle = '#d4a03a';
+  ctx.font = '700 10.5px "JetBrains Mono", Consolas, monospace';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  ctx.fillText('WALL STREET BREAKING WIRE', W - pad, 14);
+  ctx.restore();
 
   const avatarSize = 76, avatarX = pad, avatarY = (headerH - avatarSize) / 2, ringW = 4;
   drawAvatarPlaceholder(ctx, avatarX, avatarY, avatarSize, fontStack);
@@ -6515,11 +6646,8 @@ async function generateNewsShareImage() {
   ctx.lineTo(W - pad, footerY);
   ctx.stroke();
 
-  const linkLine = shareLinkText();
-  // 本地预览提示在中英文下文案不同，两种都要识别，否则会把整段提示当成短链画上去
-  const shortLink = (linkLine.includes('本地预览') || linkLine.includes('Local preview'))
-    ? t('share.localPreview', '本地预览地址')
-    : (linkLine.replace(/^👉 /, '').replace(/^https?:\/\//, '').replace(/\/$/, '') || 'kanpan.link');
+  const fullLink = buildShareLink();
+  const shortLink = fullLink.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
   // 左侧：免责声明 + 品牌
   ctx.textAlign = 'left';
@@ -6528,33 +6656,25 @@ async function generateNewsShareImage() {
   ctx.fillText(t('tip.dataDisclaimer', '数据来自实时行情 · 仅供参考，不构成投资建议'), pad, footerY + 28);
   ctx.fillStyle = '#94a3b8';
   ctx.font = `13px ${fontStack}`;
-  ctx.fillText('By 財報小動作 · 看盘软件', pad, footerY + 52);
+  ctx.fillText('By 財報小動作 · 看盘STOCKS', pad, footerY + 52);
 
-  // 右侧：链接提示 + 二维码
+  // 右侧：链接提示 + 真实可扫码二维码
+  const qrSize = 64, qrX = W - pad - qrSize, qrY = footerY + 4;
   ctx.textAlign = 'right';
   ctx.fillStyle = '#94a3b8';
   ctx.font = `12px ${fontStack}`;
-  ctx.fillText(t('share.scanHint', '扫码或访问链接查看'), W - pad - 62, footerY + 28);
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillText(t('share.scanHint', '扫码或访问链接查看'), qrX - 14, footerY + 28);
+  ctx.fillStyle = '#f0c96b';
   ctx.font = `bold 14px ${fontStack}`;
-  ctx.fillText(shortLink, W - pad - 62, footerY + 52);
+  ctx.fillText(truncateText(ctx, shortLink, 380), qrX - 14, footerY + 52);
   ctx.textAlign = 'left';
 
-  const qrSize = 52, qrX = W - pad - qrSize, qrY = footerY + 8;
   ctx.fillStyle = '#ffffff';
-  roundRect(ctx, qrX, qrY, qrSize, qrSize, 8);
+  roundRect(ctx, qrX, qrY, qrSize, qrSize, 6);
   ctx.fill();
-  ctx.fillStyle = '#0b0f19';
-  const cell = qrSize / 7;
-  for (let r = 0; r < 7; r++) {
-    for (let c = 0; c < 7; c++) {
-      if ((r < 2 || r > 4) && (c < 2 || c > 4)) continue;
-      if ((r === 1 || r === 5) && (c === 1 || c === 5)) continue;
-      if (Math.random() > 0.42) {
-        roundRect(ctx, qrX + c * cell + 0.5, qrY + r * cell + 0.5, cell - 1, cell - 1, 1);
-        ctx.fill();
-      }
-    }
+  const qrImg = await loadShareImg('/api/qr?data=' + encodeURIComponent(fullLink), 3500);
+  if (qrImg) {
+    ctx.drawImage(qrImg, qrX + 3, qrY + 3, qrSize - 6, qrSize - 6);
   }
 
   // ---------- 辅助函数 ----------
@@ -6679,6 +6799,97 @@ async function generateNewsShareImage() {
     }
     finalize();
   });
+}
+
+// ============================================================
+// 华尔街机构级财经海报统一底图系统（全站所有分享图共用）
+// 1. drawWsPaperBg：华尔街日报/FT 暖象牙研报纸 + 黑金报头 + 顶部金线
+// 2. drawWsDarkBg：华尔街深空黑金终端底图（K线 / 突发快讯专用）
+// ============================================================
+function drawWsPaperBg(ctx, W, H, headerH, editionLabel) {
+  ctx.save();
+  // 1. 象牙白金融研报纸底色
+  const paper = ctx.createLinearGradient(0, headerH, 0, H);
+  paper.addColorStop(0, '#f9f6ef');
+  paper.addColorStop(1, '#f1ece0');
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, W, H);
+
+  // 极淡账本细线质感
+  ctx.strokeStyle = 'rgba(169, 138, 80, 0.06)';
+  ctx.lineWidth = 1;
+  for (let gy = headerH + 36; gy < H; gy += 36) {
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+  }
+
+  // 2. 黑金机构报头（Obsidian + Gold Masthead）
+  const hd = ctx.createLinearGradient(0, 0, W, headerH);
+  hd.addColorStop(0, '#090d16');
+  hd.addColorStop(0.55, '#121b2d');
+  hd.addColorStop(1, '#0b111d');
+  ctx.fillStyle = hd;
+  ctx.fillRect(0, 0, W, headerH);
+
+  // 报头微弱金线 K 线水印
+  drawGhostKline(ctx, W, headerH, {
+    top: 28, bottom: headerH - 14, padX: 36, bars: 44,
+    alpha: 0.09, up: '#d4a03a', down: '#94a3b8', lineOnly: false
+  });
+
+  // 顶部 3.5px 华尔街流金饰条
+  const goldBar = ctx.createLinearGradient(0, 0, W, 0);
+  goldBar.addColorStop(0, '#a9751a');
+  goldBar.addColorStop(0.5, '#f0c96b');
+  goldBar.addColorStop(1, '#a9751a');
+  ctx.fillStyle = goldBar;
+  ctx.fillRect(0, 0, W, 3.5);
+
+  // 报头底部 1.5px 细金分割线
+  ctx.fillStyle = 'rgba(212, 160, 58, 0.55)';
+  ctx.fillRect(0, headerH - 1.5, W, 1.5);
+
+  // 右上角英文期刊标头（Playfair Display 华尔街报头衬线，告别 Consolas）
+  if (editionLabel) {
+    ctx.fillStyle = 'rgba(240, 201, 107, 0.92)';
+    ctx.font = '700 12.5px "Playfair Display", Georgia, serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText(editionLabel, W - 36, 14);
+  }
+  ctx.restore();
+}
+
+function drawWsDarkBg(ctx, W, H, accentColor) {
+  ctx.save();
+  // 深空黑金终端渐变底
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#080c14');
+  bg.addColorStop(0.5, '#0c121e');
+  bg.addColorStop(1, '#070a11');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 右上微弱径向氛围光
+  const glow = ctx.createRadialGradient(W * 0.84, 30, 20, W * 0.84, 30, 460);
+  glow.addColorStop(0, accentColor === '#089981' ? 'rgba(8,153,129,0.14)' : (accentColor === '#f23645' ? 'rgba(242,54,69,0.14)' : 'rgba(212,160,58,0.14)'));
+  glow.addColorStop(1, 'rgba(8,12,20,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, Math.min(H, 420));
+
+  // 终端坐标细网格
+  ctx.strokeStyle = 'rgba(212,160,58,0.032)';
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx <= W; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+  for (let gy = 0; gy <= H; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+  // 顶部 3px 流金饰条
+  const goldBar = ctx.createLinearGradient(0, 0, W, 0);
+  goldBar.addColorStop(0, '#a9751a');
+  goldBar.addColorStop(0.5, '#f0c96b');
+  goldBar.addColorStop(1, '#a9751a');
+  ctx.fillStyle = goldBar;
+  ctx.fillRect(0, 0, W, 3);
+  ctx.restore();
 }
 
 // 幻影 K 线水印：半透明、细长蜡烛，营造金融氛围（浅/深色背景通用）
@@ -7033,13 +7244,8 @@ function updateRow(r, s, q, i) {
   setTxt(r.mk, MK_LABEL[mk] || mk);
   setTok(r.mk, 'mkt', mk);
 
-  const isPick = s.tag === 'pick';
-  if (r.pk.hidden === isPick) r.pk.hidden = !isPick;
+  if (r.pk && !r.pk.hidden) r.pk.hidden = true;
   if (r.del) r.del.hidden = !!s.virtual;
-  if (isPick) {
-    const t = pickTitle(s.code);
-    if (r.pk.title !== t) r.pk.title = t;
-  }
 
   setTxt(r.px, fmtPrice(q.price, mk, s.code, s.name));       setTok(r.px, 'col', c);
   setTxt(r.chg, fmtSigned(q.change, isEtf ? 3 : 2)); setTok(r.chg, 'col', c);
@@ -7229,11 +7435,118 @@ function renderCommodity() {
   if (cnt) cnt.textContent = live ? (up + '/' + dn) : String(COMMODITY_LIST.length);
 }
 
-function renderTable() {
-  if (S.view) { showView(S.view); return; }
+function renderMarketSummary(list) {
+  const bar = $('#marketSummary');
+  if (!bar) return;
+  if (S.view || S.market === 'index' || !list.length) { bar.hidden = true; return; }
+  bar.hidden = false;
+  let up = 0, dn = 0, flat = 0, topUp = null, topDn = null;
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i], pct = it.q && it.q.changePct;
+    if (pct == null || isNaN(pct)) continue;
+    if (pct > 0) {
+      up++;
+      if (!topUp || pct > topUp.pct) topUp = { pct, meta: it.meta };
+    } else if (pct < 0) {
+      dn++;
+      if (!topDn || pct < topDn.pct) topDn = { pct, meta: it.meta };
+    } else {
+      flat++;
+    }
+  }
+  const total = up + dn + flat || 1;
+  const upW = (up / total * 100).toFixed(1);
+  const dnW = (dn / total * 100).toFixed(1);
+  if (!bar.dataset.built) {
+    bar.innerHTML =
+      '<div class="ms-breadth">' +
+        '<span class="ms-lbl">市场广度</span>' +
+        '<span class="ms-stat up">涨 <b id="msUp">0</b></span>' +
+        '<div class="ms-bar"><i class="ms-bar-up" id="msBarUp"></i><i class="ms-bar-dn" id="msBarDn"></i></div>' +
+        '<span class="ms-stat down">跌 <b id="msDn">0</b></span>' +
+        '<span class="ms-stat flat">平 <b id="msFlat">0</b></span>' +
+      '</div>' +
+      '<div class="ms-leaders">' +
+        '<span class="ms-lead" id="msTopUp"></span>' +
+        '<span class="ms-lead" id="msTopDn"></span>' +
+      '</div>';
+    bar.dataset.built = '1';
+  }
+  setTxt($('#msUp'), String(up));
+  setTxt($('#msDn'), String(dn));
+  setTxt($('#msFlat'), String(flat));
+  const bu = $('#msBarUp'), bd = $('#msBarDn');
+  if (bu && bu._w !== upW) { bu._w = upW; bu.style.width = upW + '%'; }
+  if (bd && bd._w !== dnW) { bd._w = dnW; bd.style.width = dnW + '%'; }
+  const tu = $('#msTopUp'), td = $('#msTopDn');
+  if (tu) {
+    if (topUp) {
+      tu.dataset.code = topUp.meta.code;
+      setTxt(tu, '领涨 ' + tw(topUp.meta.name || topUp.meta.code) + ' ' + fmtSigned(topUp.pct, 2) + '%');
+      setTok(tu, 'col', 'up');
+    } else {
+      tu.dataset.code = '';
+      setTxt(tu, '');
+    }
+  }
+  if (td) {
+    if (topDn) {
+      td.dataset.code = topDn.meta.code;
+      setTxt(td, '领跌 ' + tw(topDn.meta.name || topDn.meta.code) + ' ' + fmtSigned(topDn.pct, 2) + '%');
+      setTok(td, 'col', 'down');
+    } else {
+      td.dataset.code = '';
+      setTxt(td, '');
+    }
+  }
+}
+
+let _lastTableKey = '';
+const TABLE_PAGE_STEP = 80;
+let _moreSentinelIO = null;
+
+function ensureLoadMoreBtn(totalCount, shownCount) {
+  let bar = $('#loadMoreBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'loadMoreBar';
+    bar.className = 'load-more-bar';
+    const ts = document.querySelector('.table-scroll');
+    if (ts && ts.parentNode) ts.parentNode.insertBefore(bar, ts.nextSibling);
+    bar.addEventListener('click', () => {
+      S._pageLimit = (S._pageLimit || TABLE_PAGE_STEP) + TABLE_PAGE_STEP;
+      renderTable(true);
+      refresh();
+    });
+    if ('IntersectionObserver' in window) {
+      _moreSentinelIO = new IntersectionObserver(entries => {
+        if (entries[0] && entries[0].isIntersecting && !bar.hidden && !S.view) {
+          S._pageLimit = (S._pageLimit || TABLE_PAGE_STEP) + TABLE_PAGE_STEP;
+          renderTable(true);
+          refresh();
+        }
+      }, { rootMargin: '220px 0px' });
+      _moreSentinelIO.observe(bar);
+    }
+  }
+  if (shownCount < totalCount) {
+    bar.hidden = false;
+    setTxt(bar, `已显示 ${shownCount} / ${totalCount} 只 · 下滑或点击加载更多`);
+  } else {
+    bar.hidden = true;
+  }
+}
+
+function renderTable(forceFull = true) {
+  if (S.view) {
+    const lmb = $('#loadMoreBar'); if (lmb) lmb.hidden = true;
+    showView(S.view);
+    return;
+  }
   showView(null);
   renderPickBanner();
   renderSectorBar();
+  updateUsPrePost();
 
   // 把顶部指数条移入「指数」tab 内容区：仅在指数分类下显示
   const idxSec = $('#indexSection');
@@ -7249,6 +7562,8 @@ function renderTable() {
   if (S.market === 'index') {
     if (grid) grid.hidden = true;
     if (emptyEl) emptyEl.hidden = true;
+    const msum = $('#marketSummary'); if (msum) msum.hidden = true;
+    const lmb = $('#loadMoreBar'); if (lmb) lmb.hidden = true;
     if (indexGrid) { indexGrid.hidden = false; renderIndexGrid(); }
     $('#listCount').textContent = `${INDEX_TABLE_STOCKS.length} 只`;
     return;
@@ -7259,7 +7574,7 @@ function renderTable() {
 
   let list = filtered().map(s => ({ meta: s, q: S.quotes[s.code] || {} }));
 
-  // 本地关键词过滤（名称 / 代码 / 拼音首字母都不区分大小写）
+  // 本地关键词过滤（全量 1193 只内存过滤，瞬间完成）
   const kw = (S.filter || '').trim().toLowerCase();
   if (kw) {
     list = list.filter(it =>
@@ -7279,25 +7594,56 @@ function renderTable() {
     });
   }
 
+  renderMarketSummary(list);
+
   emptyEl.hidden = list.length > 0;
   if (!list.length && kw) emptyEl.textContent = `没有匹配「${kw}」的自选股`;
   else if (!list.length) emptyEl.textContent = '这个分类下还没有自选股，点右上角「＋添加」或「导入自选股」。';
 
-  // 复用已有行，只在顺序变化时移动节点，内容用单元格级别的差量更新
+  // 分页窗口渲染：首屏只建 80 行 DOM（~1500 节点，而非 1193 行 ~25000 节点），彻底消除打开卡死！
+  const filterKey = S.market + '|' + S.usSector + '|' + kw + '|' + (S.sortKey || '') + '|' + (S.sortAsc ? '1' : '0');
+  if (filterKey !== S._lastFilterKey) {
+    S._lastFilterKey = filterKey;
+    S._pageLimit = TABLE_PAGE_STEP;
+  }
+  const limit = S._pageLimit || TABLE_PAGE_STEP;
+  const slice = list.length > limit ? list.slice(0, limit) : list;
+  ensureLoadMoreBtn(list.length, slice.length);
+
   const tb = $('#tbody');
-  // 结构（建行 / 排序 / 删多余）同步一次到位，单元格内容交给分帧队列：
-  // 1193 行整行同步写入曾造成 387ms 主线程长任务，分帧后每帧 <=80 行，交互不再被打断。
+  const tableKey = filterKey + '|' + slice.length;
+  const needFull = forceFull || tableKey !== _lastTableKey || !S._dirtyQuotes;
+  _lastTableKey = tableKey;
+  const dirtySet = S._dirtyQuotes;
+
   const jobs = [];
-  list.forEach((it, i) => {
-    const code = it.meta.code;
-    let r = _rows.get(code);
-    if (!r) { r = buildRow(code); _rows.set(code, r); }
-    if (tb.children[i] !== r.tr) tb.insertBefore(r.tr, tb.children[i] || null);
-    jobs.push([r, it.meta, it.q, i]);
-  });
-  while (tb.children.length > list.length) tb.removeChild(tb.lastElementChild);
-  $('#listCount').textContent = list.length ? `${list.length} 只` : '';
-  paintRowsChunked(jobs);
+  if (tb.children.length === 0 && slice.length > 0) {
+    // 首次建表使用 DocumentFragment 一次性挂载，避免逐行触发浏览器重排
+    const frag = document.createDocumentFragment();
+    slice.forEach((it, i) => {
+      const code = it.meta.code;
+      let r = _rows.get(code);
+      if (!r) { r = buildRow(code); _rows.set(code, r); }
+      frag.appendChild(r.tr);
+      jobs.push([r, it.meta, it.q, i]);
+    });
+    tb.appendChild(frag);
+  } else {
+    slice.forEach((it, i) => {
+      const code = it.meta.code;
+      let r = _rows.get(code);
+      let isNew = false;
+      if (!r) { r = buildRow(code); _rows.set(code, r); isNew = true; }
+      if (tb.children[i] !== r.tr) tb.insertBefore(r.tr, tb.children[i] || null);
+      if (needFull || isNew || (dirtySet && dirtySet.has(code))) {
+        jobs.push([r, it.meta, it.q, i]);
+      }
+    });
+    while (tb.children.length > slice.length) tb.removeChild(tb.lastElementChild);
+  }
+  if (dirtySet) dirtySet.clear();
+  setTxt($('#listCount'), list.length ? `${list.length} 只` : '');
+  if (jobs.length) paintRowsChunked(jobs);
 }
 
 /* v194：把整表单元格写入切成 rAF 小批。首帧同步画前 60 行（可见区），
@@ -7374,55 +7720,64 @@ function renderSectorBar() {
   });
 }
 
+const _usppFutures = [
+  { code: 'hf_NQ', label: '纳指期货' },
+  { code: 'hf_ES', label: '标普期货' },
+  { code: 'hf_YM', label: '道指期货' }
+];
+const _usppStocks = [
+  { code: 'usAAPL', label: '苹果' },
+  { code: 'usNVDA', label: '英伟达' },
+  { code: 'usTSLA', label: '特斯拉' },
+  { code: 'usMSFT', label: '微软' },
+  { code: 'usAMZN', label: '亚马逊' },
+  { code: 'usGOOGL', label: '谷歌' }
+];
+const _usppEls = {};
+
 function updateUsPrePost() {
   const bar = $('#usPrePostBar');
   if (!bar) return;
   if (S.market !== 'us') { bar.hidden = true; return; }
   bar.hidden = false;
 
+  if (!bar.dataset.built) {
+    const mkItem = i => `<div class="uspp-item" data-code="${i.code}"><span class="uspp-n">${i.label}</span><span class="uspp-v">—</span><span class="uspp-p"></span></div>`;
+    bar.innerHTML =
+      '<div class="uspp-state" id="usppState"><span class="uspp-dot"></span><span class="uspp-label" id="usppLabel"></span><span class="uspp-sub" id="usppSub"></span></div>' +
+      '<div class="uspp-group">' + _usppFutures.map(mkItem).join('') + '</div>' +
+      '<div class="uspp-sep"></div>' +
+      '<div class="uspp-group">' + _usppStocks.map(mkItem).join('') + '</div>';
+    bar.querySelectorAll('.uspp-item[data-code]').forEach(el => {
+      _usppEls[el.dataset.code] = { box: el, v: el.children[1], p: el.children[2] };
+    });
+    bar.dataset.built = '1';
+  }
+
   const state = getUsMarketState();
-  const chipClass = state.state === 'pre' ? 'pre' : state.state === 'post' ? 'post' : state.state === 'regular' ? 'regular' : 'closed';
+  const chipClass = 'uspp-state-' + (state.state === 'pre' ? 'pre' : state.state === 'post' ? 'post' : state.state === 'regular' ? 'regular' : 'closed');
+  const stEl = $('#usppState');
+  if (stEl) setTok(stEl, 'st', chipClass);
+  setTxt($('#usppLabel'), state.label);
+  setTxt($('#usppSub'), state.sub);
 
-  const futures = [
-    { code: 'hf_NQ', label: '纳指期货' },
-    { code: 'hf_ES', label: '标普期货' },
-    { code: 'hf_YM', label: '道指期货' }
-  ];
-  const stocks = [
-    { code: 'usAAPL', label: '苹果' },
-    { code: 'usNVDA', label: '英伟达' },
-    { code: 'usTSLA', label: '特斯拉' },
-    { code: 'usMSFT', label: '微软' },
-    { code: 'usAMZN', label: '亚马逊' },
-    { code: 'usGOOGL', label: '谷歌' }
-  ];
-
-  const fmt = (q) => {
-    if (!q || q.price == null) return '<span class="uspp-v">—</span>';
-    const c = q.changePct > 0 ? 'up' : q.changePct < 0 ? 'down' : '';
-    const sgn = q.changePct > 0 ? '+' : '';
-    return `<span class="uspp-v ${c}">${q.price.toFixed(2)}</span><span class="uspp-p ${c}">${sgn}${q.changePct != null ? q.changePct.toFixed(2) : '—'}%</span>`;
-  };
-
-  const fHtml = futures.map(i => {
-    const q = S.quotes[i.code] || {};
-    return `<div class="uspp-item"><span class="uspp-n">${i.label}</span>${fmt(q)}</div>`;
-  }).join('');
-  const sHtml = stocks.map(i => {
-    const q = S.quotes[i.code] || {};
-    return `<div class="uspp-item"><span class="uspp-n">${i.label}</span>${fmt(q)}</div>`;
-  }).join('');
-
-  bar.innerHTML = `
-    <div class="uspp-state uspp-state-${chipClass}">
-      <span class="uspp-dot"></span>
-      <span class="uspp-label">${state.label}</span>
-      <span class="uspp-sub">${state.sub}</span>
-    </div>
-    <div class="uspp-group">${fHtml}</div>
-    <div class="uspp-sep"></div>
-    <div class="uspp-group">${sHtml}</div>
-  `;
+  const allItems = _usppFutures.concat(_usppStocks);
+  for (let idx = 0; idx < allItems.length; idx++) {
+    const code = allItems[idx].code;
+    const e = _usppEls[code];
+    if (!e) continue;
+    const q = S.quotes[code];
+    if (!q || q.price == null) {
+      setTxt(e.v, '—'); setTok(e.v, 'col', '');
+      setTxt(e.p, ''); setTok(e.p, 'col', '');
+    } else {
+      const c = q.changePct > 0 ? 'up' : q.changePct < 0 ? 'down' : '';
+      const sgn = q.changePct > 0 ? '+' : '';
+      setTxt(e.v, q.price.toFixed(2)); setTok(e.v, 'col', c);
+      setTxt(e.p, q.changePct != null ? (sgn + q.changePct.toFixed(2) + '%') : '—'); setTok(e.p, 'col', c);
+      flash(e.box, 'uspp:' + code, q.price);
+    }
+  }
 }
 
 /* ------------------------------------------------ K线面板 */
@@ -7436,138 +7791,6 @@ function metaOf(code) {
     if (c) return { code: c.code, name: c.name, market: 'fut', virtual: true };
   }
   return null;
-}
-
-/* -------- TradingView 官方 widget 封装 -------- */
-function toTvSymbol(code, name) {
-  const OV = {
-    'sh000001': 'SHSE:000001', 'sz399001': 'SZSE:399001', 'sz399006': 'SZSE:399006',
-    'sh000300': 'SHSE:000300', 'hkHSI': 'HKEX:HSI',
-    'usIXIC': 'NASDAQ:IXIC', 'usDJI': 'DJ:DJI', 'usINX': 'SP:SPX',
-    'usUSO': 'TVC:USOIL', 'usIAU': 'TVC:GOLD', 'usEWJ': 'TVC:NI225',
-    'usEWY': 'KRX:KS11', 'usEWS': 'SGX:STI'
-  };
-  if (OV[code]) return OV[code];
-  const m = /^([a-z]+)(.+)$/.exec(code || '');
-  if (!m) return (code || '').toUpperCase();
-  const pre = m[1], rest = m[2];
-  if (pre === 'sh') return 'SHSE:' + rest;
-  if (pre === 'sz') return 'SZSE:' + rest;
-  if (pre === 'bj') return 'BJSE:' + rest;
-  if (pre === 'hk') {
-    // TradingView 港股通常用 4 位代码（如 0700），去掉前导零
-    const num = /^\d+$/.test(rest) ? String(parseInt(rest, 10)) : rest.toUpperCase();
-    return 'HKEX:' + num;
-  }
-  if (pre === 'us') return 'NASDAQ:' + rest.toUpperCase();
-  return (code || '').toUpperCase();
-}
-
-function resForPeriod(p) {
-  return ({ minute: '1', h4: '240', h6: '360', h8: '480', day: 'D', week: 'W', month: 'M', year: '12M' })[p] || 'D';
-}
-
-function showFallbackPanes() {
-  ['tvMain', 'tvVol', 'tvRsi'].forEach(id => { const el = $(id); if (el) el.style.display = ''; });
-  ['indMA', 'indVol', 'indRsi'].forEach(id => { const el = $(id); if (el) el.style.display = ''; });
-  const w = $('#tvWidget'); if (w) w.hidden = true;
-}
-
-function buildTvWidget(sym, theme) {
-  if (!USE_TV || typeof TradingView === 'undefined') return false;
-  const box = $('#tvWidget');
-  if (!box) return false;
-  ['tvMain', 'tvVol', 'tvRsi'].forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
-  ['indMA', 'indVol', 'indRsi'].forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
-  box.hidden = false;
-  $('#klLoading').hidden = false;
-  $('#klLoading').textContent = '正在从 TradingView 加载行情…';
-  TVW.pendingSym = sym;
-  TVW.ready = false;
-  const w = new TradingView.widget({
-    autosize: true,
-    symbol: sym,
-    interval: resForPeriod(S.period),
-    timezone: 'Asia/Shanghai',
-    theme: theme,
-    style: '1',
-    locale: 'zh_CN',
-    toolbar_bg: theme === 'dark' ? '#0b1020' : '#f1f3f6',
-    enable_publishing: false,
-    allow_symbol_change: false,
-    calendar: false,
-    details: true,
-    show_symbol_logo: true,
-    save_image: false,
-    studies: ['RSI@tv-basicstudies', 'Volume@tv-basicstudies'],
-    container_id: 'tvWidget',
-    onChartReady: function () {
-      TVW.ready = true;
-      try { w.chart().createStudy('Moving Average', false, false, [20]); } catch (e) {}
-      // 如果就绪前用户已经切了别的股票，立即应用最新的
-      if (TVW.pendingSym && TVW.pendingSym !== sym) {
-        try { w.chart().setSymbol(TVW.pendingSym); } catch (e) {}
-      }
-      TVW.pendingSym = null;
-      $('#klLoading').hidden = true;
-    }
-  });
-  TVW.w = w;
-  return true;
-}
-
-function applyTvSymbol(sym) {
-  if (!TVW.w) return false;
-  // 如果 chart 还没就绪，先把目标记下来，等 onChartReady 时自动应用
-  if (!TVW.ready) {
-    TVW.pendingSym = sym;
-    return true;
-  }
-  try {
-    TVW.w.chart().setSymbol(sym, function () {
-      try { TVW.w.chart().setResolution(resForPeriod(S.period)); } catch (e) {}
-    });
-    // 1.5s 后校验当前 symbol 是否已切过去；TV widget 有时 setSymbol 不生效，此时强制重建
-    clearTimeout(TVW._verifyT);
-    TVW._verifyT = setTimeout(() => {
-      try {
-        const cur = TVW.w.chart().getSymbol ? TVW.w.chart().getSymbol() : null;
-        const targetTicker = (sym.split(':')[1] || sym).toUpperCase();
-        const curTicker = cur ? (cur.split(':')[1] || cur).toUpperCase() : '';
-        if (curTicker && curTicker !== targetTicker) {
-          TVW.w = null; TVW.ready = false; TVW.pendingSym = null;
-          const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-          buildTvWidget(sym, theme);
-        }
-      } catch (e) {}
-    }, 1500);
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-
-function renderTvChart() {
-  if (!S.cur) return;
-  const s = metaOf(S.cur);
-  const name = s ? s.name : S.cur;
-  const sym = toTvSymbol(S.cur, name);
-  const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-  if (USE_TV && typeof TradingView !== 'undefined') {
-    if (TVW.w) {
-      if (!applyTvSymbol(sym)) {
-        // setSymbol 失败则重建 widget
-        TVW.w = null; TVW.ready = false; TVW.pendingSym = null;
-        buildTvWidget(sym, theme);
-      }
-      setTimeout(() => { const l = $('#klLoading'); if (l) l.hidden = true; }, 900);
-    } else {
-      buildTvWidget(sym, theme);
-    }
-  } else {
-    showFallbackPanes();
-    loadKl();
-  }
 }
 
 /* 悬停预取：鼠标移到列表行 / 指数卡片时，提前向后端请求 K 线并写入缓存，
@@ -7612,23 +7835,9 @@ function warmKlineBatch(items) {
   })();
 }
 
-/* 预热「当前看得见的标的」：指数视图预热全部指数，否则预热过滤后前 N 只。
-   仅日/周线（最常用、源最稳），且由 init() 延后触发，避免和首屏数据抢带宽。 */
-function warmVisibleKl(limit = 12) {
-  const codes = (S.market === 'index')
-    ? INDEXES.map(i => i.kcode || i.code)
-    : (() => {
-        let arr = filtered();
-        const kw = (S.filter || '').trim().toLowerCase();
-        if (kw) arr = arr.filter(s => (s.name || '').toLowerCase().includes(kw) || (s.code || '').toLowerCase().includes(kw));
-        return arr.slice(0, limit).map(s => s.kcode || s.code);
-      })();
-  const periods = ['day', 'week'];   // 只预热日/周（月/小时线按需拉取，避免预热时打爆上游）
-  // day 优先：同周期的所有标的排在一起，day 批次最先被消费完成
-  const ordered = [];
-  for (const p of periods) for (const c of codes) ordered.push([c, p]);
-  warmKlineBatch(ordered);
-}
+/* 取消启动/切tab时的 24 并发 K 线预热风暴（避免打开网页瞬间打爆浏览器与本地服务）；
+   改为悬停单只标的时再按需轻量预取 prefetchKl。 */
+function warmVisibleKl() {}
 
 /* -------- 指标参数设置（右键 MA / RSI 按钮） -------- */
 const MA_FALLBACK = [5, 10, 20, 60];
@@ -7813,6 +8022,7 @@ async function openKl(code, kcode) {
       virtual: true
     };
   }
+  const prevCur = S.cur;
   S.cur = code;
   S.curK = kcode || code;
   S.period = 'day';
@@ -7837,9 +8047,16 @@ async function openKl(code, kcode) {
   $('#klMask').hidden = false;
   setKlFullscreen(S.klFullscreen);
   updateKlHeader();
-  renderTable();
-  renderIndexes();
-  renderTvChart();
+  // O(1) 切换高亮行，避免点击开 K 线时重排整张 1000+ 行的表格导致卡顿
+  if (prevCur && prevCur !== code) {
+    const pr = _rows.get(prevCur); if (pr) pr.tr.classList.remove('active');
+    if (_idxEls[prevCur]) _idxEls[prevCur].box.classList.remove('active');
+    if (_topTickerEls[prevCur]) _topTickerEls[prevCur].box.classList.remove('active');
+  }
+  const nr = _rows.get(code); if (nr) nr.tr.classList.add('active');
+  if (_idxEls[code]) _idxEls[code].box.classList.add('active');
+  if (_topTickerEls[code]) _topTickerEls[code].box.classList.add('active');
+  loadKl();
   loadTrend();
   // 立即补拉当前标的行情（尤其从搜索/财报点进来的非自选标的），避免头部涨跌长时间显示 "—"
   try {
@@ -8244,25 +8461,25 @@ function tvCommonOpts() {
   return {
     layout: {
       background: { type: 'solid', color: CLR.bg },
-      textColor: CLR.text, fontSize: 11,
-      fontFamily: 'Consolas, "Microsoft YaHei", -apple-system, sans-serif',
+      textColor: CLR.text, fontSize: 11.5,
+      fontFamily: '"JetBrains Mono", "Trebuchet MS", Consolas, "Microsoft YaHei", -apple-system, sans-serif',
       attributionLogo: false
     },
     grid: {
-      vertLines: { color: CLR.grid, style: 2 },
-      horzLines: { color: CLR.grid, style: 2 }
+      vertLines: { color: CLR.grid, style: 0 },
+      horzLines: { color: CLR.grid, style: 0 }
     },
-    rightPriceScale: { borderColor: CLR.border, minimumWidth: 78, scaleMargins: { top: 0.12, bottom: 0.08 } },
+    rightPriceScale: { borderColor: CLR.border, minimumWidth: 78, scaleMargins: { top: 0.14, bottom: 0.08 } },
     leftPriceScale: { visible: false },
     timeScale: {
-      borderColor: CLR.border, rightOffset: 4, barSpacing: 8, minBarSpacing: 0.4,
+      borderColor: CLR.border, rightOffset: 8, barSpacing: 9.5, minBarSpacing: 0.6,
       lockVisibleTimeRangeOnResize: true, timeVisible: false, secondsVisible: false
     },
     watermark: { visible: false },
     crosshair: {
       mode: LC.CrosshairMode.Normal,
-      vertLine: { color: CLR.cross, width: 1, style: 2, labelBackgroundColor: '#3a3f50' },
-      horzLine: { color: CLR.cross, width: 1, style: 2, labelBackgroundColor: '#3a3f50' }
+      vertLine: { color: CLR.cross, width: 1, style: 2, labelBackgroundColor: CLR.crossBg || '#2a2e39' },
+      horzLine: { color: CLR.cross, width: 1, style: 2, labelBackgroundColor: CLR.crossBg || '#2a2e39' }
     },
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false, axisPressedMouseMove: { time: true, price: true } },
     handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { time: true, price: true } },
@@ -8276,20 +8493,33 @@ function buildTv() {
   if (!LC || !$('#tvMain')) return false;
   const base = tvCommonOpts();
 
-  TV.main = LC.createChart($('#tvMain'), base);
+  TV.main = LC.createChart($('#tvMain'), {
+    ...base,
+    watermark: {
+      visible: true,
+      fontSize: 42,
+      horzAlign: 'center',
+      vertAlign: 'center',
+      color: CLR.wm || 'rgba(209,212,220,0.055)',
+      fontFamily: '"Trebuchet MS", "Segoe UI", sans-serif',
+      fontStyle: 'bold',
+      text: ''
+    }
+  });
   TV.vol = LC.createChart($('#tvVol'), {
     ...base,
-    rightPriceScale: { ...base.rightPriceScale, scaleMargins: { top: 0.18, bottom: 0 } }
+    rightPriceScale: { ...base.rightPriceScale, scaleMargins: { top: 0.24, bottom: 0 } }
   });
   TV.rsi = LC.createChart($('#tvRsi'), {
     ...base,
-    rightPriceScale: { visible: true, borderColor: CLR.border, minimumWidth: 78, scaleMargins: { top: 0.16, bottom: 0.16 } }
+    rightPriceScale: { visible: true, borderColor: CLR.border, minimumWidth: 78, scaleMargins: { top: 0.15, bottom: 0.15 } }
   });
 
-  // 主图：蜡烛（红涨绿跌；样式按用户偏好，实心/空心）
+  // 主图：TradingView 风格蜡烛（红涨绿跌；含实时最新价虚线）
   TV.candle = TV.main.addCandlestickSeries({
     ...CANDLE_STYLES.solid,
     priceLineVisible: true,
+    priceLineWidth: 1,
     priceLineColor: CLR.dim,
     priceLineStyle: 2
   });
@@ -8300,33 +8530,38 @@ function buildTv() {
   // 主图：分时（红涨绿跌：上行红、下行绿；渐变填充）
   TV.area = TV.main.addBaselineSeries({
     baseValue: { type: 'price', price: 0 },
-    topLineColor: UP, topFillColor1: 'rgba(255,77,79,.22)', topFillColor2: 'rgba(255,77,79,.02)',
-    bottomLineColor: DOWN, bottomFillColor1: 'rgba(14,203,129,.02)', bottomFillColor2: 'rgba(14,203,129,.22)',
+    topLineColor: UP, topFillColor1: 'rgba(242,54,69,.22)', topFillColor2: 'rgba(242,54,69,.02)',
+    bottomLineColor: DOWN, bottomFillColor1: 'rgba(8,153,129,.02)', bottomFillColor2: 'rgba(8,153,129,.22)',
     lineWidth: 2, priceLineVisible: true, priceLineColor: CLR.dim, priceLineStyle: 2
   });
   TV.avg = TV.main.addLineSeries({
-    color: CLR.avg, lineWidth: 1, priceLineVisible: false,
+    color: CLR.avg, lineWidth: 1.2, priceLineVisible: false,
     lastValueVisible: false, crosshairMarkerVisible: false
   });
   MA_DEF.forEach(([k, n, c]) => {
     TV.ma[k] = TV.main.addLineSeries({
-      color: c, lineWidth: 1.2, priceLineVisible: false,
+      color: c, lineWidth: 1.5, priceLineVisible: false,
       lastValueVisible: false, crosshairMarkerVisible: false
     });
   });
 
-  // 成交量：富途风格（涨绿跌红，半透明）
+  // 成交量：TradingView 半透明柱状图
   TV.volS = TV.vol.addHistogramSeries({
     priceFormat: { type: 'custom', minMove: 1, formatter: v => fmtVol(v).replace(/股$/, '') },
     priceLineVisible: false, lastValueVisible: false
   });
-  // RSI：富途风格（蓝色线 + 30/70 虚线）
+  // RSI：TradingView 紫色曲线 + 70/50/30 参考虚线 + 固定合理刻度防止 100.00 顶边裁切
   TV.rsiS = TV.rsi.addLineSeries({
-    color: CLR.rsi, lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false,
-    priceFormat: { type: 'custom', minMove: 0.01, formatter: v => (v == null || isNaN(v) ? '' : (+v).toFixed(2)) }
+    color: CLR.rsi, lineWidth: 1.8, priceLineVisible: false, lastValueVisible: true,
+    priceFormat: { type: 'custom', minMove: 0.01, formatter: v => (v == null || isNaN(v) ? '' : (+v).toFixed(1)) },
+    autoscaleInfoProvider: () => ({ priceRange: { minValue: 15, maxValue: 85 } })
   });
-  [30, 70].forEach(lv => TV.rsiS.createPriceLine({
-    price: lv, color: '#3a3f50', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: ''
+  [
+    [70, 'rgba(242,54,69,0.45)', true],
+    [50, 'rgba(120,123,134,0.30)', false],
+    [30, 'rgba(8,153,129,0.45)', true]
+  ].forEach(([lv, col, showLbl]) => TV.rsiS.createPriceLine({
+    price: lv, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: showLbl, title: ''
   }));
 
   [TV.main, TV.vol, TV.rsi].forEach(c => {
@@ -8515,6 +8750,11 @@ function drawChart() {
 
   const meta = metaOf(S.cur) || {};
   const mk = meta.market || 'a';
+  // TradingView 风格中央水印（代码 · 周期）
+  const bareCode = String(S.cur || '').replace(/^(sh|sz|bj|hk|us|idx_|hf_|nf_|fx_)/i, '').toUpperCase();
+  const pdNames = { day: '1D', week: '1W', month: '1M', year: '1Y', h4: '4H', h6: '6H', h8: '8H', minute: '1m' };
+  const wmText = bareCode ? (bareCode + ' · ' + (pdNames[d.type] || '1D')) : '';
+  try { TV.main.applyOptions({ watermark: { visible: !!wmText, text: wmText, color: CLR.wm || 'rgba(209,212,220,0.055)' } }); } catch (e) {}
   TV.volMul = (mk === 'a' || isETF(S.cur, meta.name)) ? 100 : 1;   // A股/ETF K线成交量单位是「手」
   const rows = d.data;
   const idxMap = new Map();
@@ -8604,21 +8844,19 @@ function drawChart() {
     TV.avg.setData([]);
     TV.area.applyOptions({ visible: false });
     TV.avg.applyOptions({ visible: false });
+    const lastBar = candles[candles.length - 1];
+    const lastUp = lastBar ? (lastBar.close >= lastBar.open) : true;
     TV.candle.applyOptions({
       visible: true,
+      priceLineColor: lastUp ? UP : DOWN,
       priceFormat: { type: 'price', precision: TV.dec, minMove: Math.pow(10, -TV.dec) }
     });
     tvSetBaseLine(null);
     TV.candle.setData(candles);
     TV.volS.setData(vols);
     TV.rsiS.setData(rPts);
-    const visCount = 60;
-    const lowSlice = candles.slice(Math.max(0, candles.length - visCount));
-    const minIdx = lowSlice.reduce((b, c, i) => c.low < lowSlice[b].low ? i : b, 0);
-    TV.candle.setMarkers([{
-      time: lowSlice[minIdx].time, position: 'belowBar', color: '#2563eb',
-      shape: 'arrowUp', text: '低', size: 2
-    }]);
+    // 清除杂乱的蓝色大箭头，保持 TradingView 干净纯正的盘面视野
+    TV.candle.setMarkers([]);
     [TV.main, TV.vol, TV.rsi].forEach(c => c.applyOptions({
       timeScale: {
         timeVisible: isHour, secondsVisible: false,
@@ -9486,21 +9724,21 @@ function tvUpdateInfo(i, point, paneSel) {
     const rc = rv == null ? CLR.text : (rv >= 70 ? UP : (rv <= 30 ? DOWN : CLR.text));
     const vol = (k.v || 0) * TV.volMul;
     const timeLabel = formatTimeLabel(k.d);
-    const line1 = label(timeLabel, CLR.text) + ' ' +
-      label('开', CLR.dim) + ' ' + label(f(k.o), CLR.text) + ' ' +
-      label('高', CLR.dim) + ' ' + label(f(k.h), CLR.text) + ' ' +
-      label('低', CLR.dim) + ' ' + label(f(k.l), CLR.text) + ' ' +
-      label('收', CLR.dim) + ' ' + label(f(k.c), col(dayPct)) + ' ' +
-      label(`${sgn(dayPct)}${dayPct.toFixed(2)}%`, col(dayPct));
+    const pctColor = col(dayPct);
+    const line1 =
+      `<span class="kl-lg-t">${timeLabel}</span>` +
+      `<span class="kl-lg-kv"><i>O</i><b style="color:${pctColor}">${f(k.o)}</b></span>` +
+      `<span class="kl-lg-kv"><i>H</i><b style="color:${pctColor}">${f(k.h)}</b></span>` +
+      `<span class="kl-lg-kv"><i>L</i><b style="color:${pctColor}">${f(k.l)}</b></span>` +
+      `<span class="kl-lg-kv"><i>C</i><b style="color:${pctColor}">${f(k.c)}</b></span>` +
+      `<span class="kl-lg-pct" style="color:${pctColor};background:${dayPct >= 0 ? 'rgba(242,54,69,0.14)' : 'rgba(8,153,129,0.14)'}">${sgn(dayPct)}${dayPct.toFixed(2)}%</span>` +
+      `<span class="kl-lg-kv"><i>VOL</i><b>${fmtVol(vol)}</b></span>`;
     const mp = k2 => (TV.maVals && TV.maVals['_p' + k2]) || MA_DEF.find(d => d[0] === k2)[1];
+    const maChip = (k2, c) => `<span class="kl-lg-ma"><em style="background:${c}"></em>MA${mp(k2)} <b style="color:${c}">${mv(k2)}</b></span>`;
     const line2 =
-      label('MA' + mp('ma5'), CLR.ma5) + ' ' + label(mv('ma5'), CLR.ma5) + ' ' +
-      label('MA' + mp('ma10'), CLR.ma10) + ' ' + label(mv('ma10'), CLR.ma10) + ' ' +
-      label('MA' + mp('ma20'), CLR.ma20) + ' ' + label(mv('ma20'), CLR.ma20) + ' ' +
-      label('MA' + mp('ma60'), CLR.ma60) + ' ' + label(mv('ma60'), CLR.ma60) + ' ' +
-      label('量', CLR.dim) + ' ' + label(fmtVol(vol), CLR.text) + ' ' +
-      label('RSI(' + (TV.rsiPeriodUsed || S.rsiPeriod || 10) + ')', CLR.dim) + ' ' + label(rv != null ? rv.toFixed(2) : '—', rc);
-    legend = `${line1}<br>${line2}`;
+      maChip('ma5', CLR.ma5) + maChip('ma10', CLR.ma10) + maChip('ma20', CLR.ma20) + maChip('ma60', CLR.ma60) +
+      `<span class="kl-lg-ma"><em style="background:${CLR.rsi}"></em>RSI(${TV.rsiPeriodUsed || S.rsiPeriod || 10}) <b style="color:${rc}">${rv != null ? rv.toFixed(1) : '—'}</b></span>`;
+    legend = `<div class="kl-lg-r1">${line1}</div><div class="kl-lg-r2">${line2}</div>`;
     tipHtml = `<b style="color:${col(dayPct)}">${sgn(dayPct)}${dayPct.toFixed(2)}%</b>`;
   }
 
@@ -9766,15 +10004,18 @@ async function doImport() {
       if (view === 'signals') loadSignals();
       if (view === 'institutions') loadInstitutions();
       if (view === 'earnres') loadEarnRes();
-      if (view === 'commodity') renderCommodity();
+      if (view === 'commodity') { renderCommodity(); refresh(); }
       if (view === 'xnews') loadXnews();
+      if (view === 'wire24') loadWire24();
     } else {
       S.view = null;
       const prevMarket = S.market;
       S.market = tab.dataset.market;
       if (prevMarket === 'us' && S.market !== 'us') S.usSector = '';
       try { localStorage.setItem(LS.market, S.market); } catch (_) {}
-      renderTabs(); renderTable(); warmVisibleKl();
+      renderTabs(); renderTable();
+      // 切换市场分类时若当前页有尚未拉取行情的标的，立即补拉一次
+      if (fastQuoteCodes().some(c => !S.quotes[c])) refresh();
     }
   });
 
@@ -9854,8 +10095,6 @@ async function doImport() {
 
   $('#btnTheme').onclick = () => {
     applyTheme(nextTheme());
-    applyChartTheme();
-    if (S.cur) drawChart();
   };
 
   // 市场信号：立即扫描
@@ -9902,6 +10141,41 @@ async function doImport() {
     const tr = e.target.closest('tr[data-code]');
     if (tr) prefetchKl(tr.dataset.code);
   });
+
+  // 顶部常驻行情条：点击直接打开 K 线
+  const topTk = $('#indexBar');
+  if (topTk) {
+    topTk.addEventListener('click', e => {
+      const el = e.target.closest('.tk-item[data-code]');
+      if (!el) return;
+      const entry = INDEXES.find(i => i.code === el.dataset.code) || INDEX_TABLE_STOCKS.find(i => i.code === el.dataset.code);
+      openKl(el.dataset.code, entry && entry.kcode);
+    });
+    topTk.addEventListener('mouseover', e => {
+      const el = e.target.closest('.tk-item[data-code]');
+      if (!el) return;
+      const entry = INDEXES.find(i => i.code === el.dataset.code) || INDEX_TABLE_STOCKS.find(i => i.code === el.dataset.code);
+      prefetchKl(el.dataset.code, entry && entry.kcode);
+    });
+  }
+
+  // 市场广度条里的领涨 / 领跌：点击直达 K 线
+  const msum = $('#marketSummary');
+  if (msum) {
+    msum.addEventListener('click', e => {
+      const lead = e.target.closest('.ms-lead[data-code]');
+      if (lead && lead.dataset.code) openKl(lead.dataset.code);
+    });
+  }
+
+  // 美股盘前盘后条：点击期货或龙头股直达 K 线
+  const uspp = $('#usPrePostBar');
+  if (uspp) {
+    uspp.addEventListener('click', e => {
+      const it = e.target.closest('.uspp-item[data-code]');
+      if (it && it.dataset.code) openKl(it.dataset.code);
+    });
+  }
 
   // 指数条：点击任意指数打开 K 线（海外指数经 kcode 代理）
   $('#indexSection').addEventListener('click', e => {
@@ -9952,12 +10226,7 @@ async function doImport() {
       $$('.pbtn').forEach(x => x.classList.remove('active'));
       b.classList.add('active');
       S.period = b.dataset.period;
-      if (USE_TV && TVW.w) {
-        if (TVW.ready) { try { TVW.w.chart().setResolution(resForPeriod(S.period)); } catch (e) {} }
-      } else {
-        showFallbackPanes();
-        loadKl();
-      }
+      loadKl();
     };
   });
 
@@ -10033,8 +10302,6 @@ async function doImport() {
   const _tsel = $('#klThemeSel');
   if (_tsel) _tsel.onchange = () => {
     applyTheme(_tsel.value);
-    applyChartTheme();
-    if (S.cur) drawChart();
   };
   $('#toolCursor').onclick = () => {
     if (TV.measure && TV.measure.active) toggleMeasure(true);
@@ -10123,6 +10390,13 @@ async function doImport() {
       const hasBrush = TV.brush && (TV.brush.active || TV.brush.strokes.length);
       const hasTrend = TV.trend && (TV.trend.active || TV.trend.lines.length || TV.trend.pending);
       if (hasBrush || hasTrend) { e.preventDefault(); undoDrawing(); }
+    } else if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+        e.preventDefault();
+        const fi = $('#filterInput');
+        if (fi) { fi.focus(); fi.select(); }
+      }
     } else if (!$('#klPanel').hidden && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       const tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
@@ -10131,10 +10405,18 @@ async function doImport() {
     }
   });
 
-  // 标签页切到后台时暂停轮询，回到前台立即刷新一次
+  // 标签页切到后台时暂停轮询，回到前台立即同步行情与当前活动资讯视图
   document.addEventListener('visibilitychange', () => {
     S.paused = document.hidden;
-    if (!document.hidden) refresh();
+    if (!document.hidden) {
+      refresh();
+      if (S.view === 'news') loadNews(true);
+      else if (S.view === 'signals') loadSignals(true);
+      else if (S.view === 'earnres') { loadEarnRes(true); refreshEarnResReactions(); }
+      else if (S.view === 'xnews') loadXnews(true);
+      else if (S.view === 'usann') loadUsann(true);
+      else if (S.view === 'wire24') loadWire24(true);
+    }
     restartTimer();
   });
   // 恢复 Tab 排序 & 编辑模式
@@ -10146,14 +10428,14 @@ async function doImport() {
 
 /* ------------------------------------------------ 启动 */
 (async function init() {
-  // 恢复偏好（v194 默认：浅黄柔和）
-  let theme = 'cream';
-  try { theme = localStorage.getItem(LS.theme) || 'cream'; } catch (e) {}
-  // 一次性迁移：升级到 v194 时统一切到用户喜爱的浅黄柔和；之后手动切换的选择永远优先
+  // 恢复偏好（v195 默认：深蓝财经终端）
+  let theme = 'blue';
+  try { theme = localStorage.getItem(LS.theme) || 'blue'; } catch (e) {}
+  // 一次性迁移：升级到 v195 时默认展示专业财经深色终端风格；之后手动切换的选择永远优先
   try {
-    if (!localStorage.getItem('kp_theme_v194')) {
-      theme = 'cream';
-      localStorage.setItem('kp_theme_v194', '1');
+    if (!localStorage.getItem('kp_theme_v195')) {
+      theme = 'blue';
+      localStorage.setItem('kp_theme_v195', '1');
     }
   } catch (e) {}
   applyTheme(theme);
@@ -10164,10 +10446,10 @@ async function doImport() {
   } catch (e) {}
   try {
     const mk = localStorage.getItem(LS.market);
-    if (mk === 'etf') {
-      S.market = 'all';   // ETF 分类已移除，旧偏好回落到全部
+    if (mk === 'etf' || mk === 'pick') {
+      S.market = 'all';   // 已移除的分类回落到全部
       try { localStorage.setItem(LS.market, 'all'); } catch (_) {}
-    } else if (mk && ['all', 'a', 'hk', 'us', 'index', 'pick', 'div', 'etf'].includes(mk)) {
+    } else if (mk && ['all', 'a', 'hk', 'us', 'index', 'div', 'etf'].includes(mk)) {
       S.market = mk;
     }
   } catch (e) {}
@@ -10206,13 +10488,22 @@ try {
     });
   }
 
-  await Promise.all([loadWatchlist(), loadPicks(), loadYtdSnapshot(), loadSectorsSnapshot()]);
-  await detectBackend();
+  // 先探测后端（去重单次请求），本地模式跳过静态快照 JSON 下载，加快启动
+  const hasBe = await detectBackend();
+  const bootTasks = [loadWatchlist()];
+  if (!hasBe) bootTasks.push(loadYtdSnapshot(), loadSectorsSnapshot());
+  await Promise.all(bootTasks);
   showPublicNote();
   await refresh();
   restartTimer();
-  // 首屏优先：K线预热延后到首帧之后，避免和首屏行情抢带宽（原本启动瞬间会并发 90 个 K 线请求）
-  setTimeout(() => { try { warmVisibleKl(); } catch (e) {} }, 2500);
+  // 低优先级延迟同步 7×24 角标（仅 1 次轻量请求，避免启动瞬间 6 并发打爆浏览器/CPU）
+  if (hasBe) {
+    setTimeout(() => {
+      api('/api/wire24').then(d => {
+        if (d && d.data) { S.wire24 = d; const el = $('#wire24Count'); if (el) el.textContent = d.data.length || '—'; }
+      }).catch(() => {});
+    }, 3500);
+  }
 
   // URL hash 支持：#earnings 可直接打开美股财报页；#earnings&date=2026-08-17 可定位到指定日期
   const hashParts = (location.hash || '#').slice(1).split('&');
@@ -10226,7 +10517,7 @@ try {
   } else if (hashView === 'kl') {
     const code = hashParams.get('code');
     if (code) { try { openKl(code); } catch (e) {} }
-  } else if (['institutions', 'commodity', 'news', 'calendar', 'signals', 'earnres', 'xnews'].includes(hashView)) {
+  } else if (['institutions', 'commodity', 'news', 'calendar', 'signals', 'earnres', 'xnews', 'wire24'].includes(hashView)) {
     const tab = document.querySelector(`.tab[data-view="${hashView}"]`);
     if (tab) tab.click();
   }

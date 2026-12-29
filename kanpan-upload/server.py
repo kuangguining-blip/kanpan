@@ -29,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 WATCHLIST = os.path.join(BASE, "watchlist.json")
-PORT = int(os.environ.get('PORT', '8765'))
+PORT = 8765
 
 QUOTE_API = "https://qt.gtimg.cn/q="
 SINA_FUTURES_API = "https://hq.sinajs.cn/list="
@@ -160,13 +160,11 @@ def _proxy():
                 if up.hostname:
                     p = (up.hostname, up.port or 7890)
                     break
-        _PROXY = p or False
+        _PROXY = p or ("127.0.0.1", 7890)
     return _PROXY
 
 
 def _tunneled_get(proxy, host, path, headers, timeout):
-    if not proxy:
-        raise RuntimeError("no proxy configured")
     """经**明文 HTTP 代理**建 CONNECT 隧道，再对目标手动做 TLS，返回响应字节。
 
     注意：Clash 的 7890 是明文 HTTP 代理，不能用 HTTPSConnection（会先和代理
@@ -1606,52 +1604,49 @@ def _em_dt_to_ts(s):
             return 0
 
 
-def get_kline_hourly(code, period, count=160):
-    """通过东方财富 60 分钟 K 线聚合出 4H/6H/8H（国内源，替代原 Yahoo）。
-    仅 A股/ETF/沪深指数可用；港股/美股返回 None，由上层回退日K。
-    """
-    mult = _HOUR_MULTIPLIER.get(period)
-    if mult is None:
+def _yahoo_symbol(code):
+    """内部代码 -> Yahoo Finance 符号（用于 4H/6H/8H 小时线全市场覆盖）。"""
+    c = (code or "").strip()
+    low = c.lower()
+    OV = {
+        "usinx": "^GSPC", "usixic": "^IXIC", "usdji": "^DJI", "usndx": "^NDX",
+        "hkhsi": "^HSI", "hkhscei": "^HSCE",
+        "fx_diniw": "DX-Y.NYB",
+        "mmbtc": "BTC-USD", "mmxau": "GC=F", "mmspx": "^GSPC",
+        "hf_gc": "GC=F", "hf_si": "SI=F", "hf_cl": "CL=F", "hf_ng": "NG=F",
+        "hf_hg": "HG=F", "hf_nq": "NQ=F", "hf_es": "ES=F", "hf_ym": "YM=F",
+        "hf_oil": "BZ=F", "hf_pl": "PL=F", "hf_pa": "PA=F",
+        "idx_n225": "^N225", "idx_kospi": "^KS11", "idx_twii": "^TWII",
+        "idx_sti": "^STI", "idx_asx200": "^AXJO", "idx_sensex": "^BSESN",
+        "idx_ftse": "^FTSE", "idx_dax": "^GDAXI", "idx_cac": "^FCHI",
+        "idx_stoxx50e": "^STOXX50E", "idx_tsx": "^GSPTSE", "idx_ibov": "^BVSP",
+        "idx_mxx": "^MXX", "idx_merval": "^MERV",
+    }
+    if low in OV:
+        return OV[low]
+    if low.startswith("us"):
+        sym = c[2:].split(".")[0].upper()
+        # BRK.B 类代码转成 Yahoo 所需的 BRK-B
+        if "." in c[2:]:
+            rest = c[2:]
+            base, suf = rest.split(".", 1)
+            if suf.upper() in ("A", "B", "C"):
+                sym = base.upper() + "-" + suf.upper()
+        return sym
+    if low.startswith("hk"):
+        num = c[2:].lstrip("0") or "0"
+        return num.zfill(4) + ".HK"
+    if low.startswith("sh"):
+        return c[2:] + ".SS"
+    if low.startswith("sz") or low.startswith("bj"):
+        return c[2:] + ".SZ"
+    return None
+
+
+def _agg_hourly_bars(bars, mult, count):
+    """将 60 分钟柱按 mult 小时窗口聚合成 4H/6H/8H K 线。"""
+    if len(bars) < 2:
         return None
-    secid = _em_secid(code)  # 仅 A股/ETF/沪深指数（东方财富）
-    if not secid:
-        return None
-    need = count * mult + 80
-    url = ("https://push2his.eastmoney.com/api/qt/stock/kline/get"
-           "?secid=%s&ut=fa5fd1943c7b386f172d6893dbfba10b"
-           "&fields1=f1,f2,f3,f4,f5,f6"
-           "&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61"
-           "&klt=60&fqt=1&end=20500101&lmt=%d" % (secid, need))
-    kl = []
-    last_err = None
-    for _attempt in range(2):   # 东财偶发 RESET，重试一次提升小时线成功率
-        try:
-            j = fetch_json(url, timeout=8, pool=False)
-            kl = (j.get("data") or {}).get("klines") or []
-            if kl:
-                break
-        except Exception as e:
-            last_err = e
-    if not kl:
-        if last_err is not None:
-            print("[kline-hourly] error:", code, period, last_err, file=sys.stderr)
-        return None
-    bars = []
-    for row in kl:
-        p = str(row).split(",")
-        if len(p) < 6:
-            continue
-        try:
-            bars.append({
-                "t": _em_dt_to_ts(p[0]),
-                "o": float(p[1]), "h": float(p[3]), "l": float(p[2]), "c": float(p[4]),
-                "v": float(p[5]),
-            })
-        except Exception:
-            continue
-    if len(bars) < mult:
-        return None
-    # 按本地时间对齐到 N 小时窗口
     out = []
     cur = None
     window = mult * 3600
@@ -1671,7 +1666,100 @@ def get_kline_hourly(code, period, count=160):
     out.sort(key=lambda x: x["d"])
     if len(out) > count:
         out = out[-count:]
-    return {"ok": True, "type": period, "data": out}
+    return out
+
+
+def _get_kline_yahoo_hourly(code, period, count=160):
+    """通过 Yahoo Finance v8 60m K 线聚合出 4H/6H/8H（覆盖美股/港股/A股/全球指数/外盘期货）。"""
+    mult = _HOUR_MULTIPLIER.get(period)
+    if mult is None:
+        return None
+    ysym = _yahoo_symbol(code)
+    if not ysym:
+        return None
+    for rng in ("1y", "6mo"):
+        url = "https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=60m&range=%s" % (
+            urllib.parse.quote(ysym, safe=""), rng
+        )
+        try:
+            j = fetch_json(url, timeout=10, pool=False)
+            res = ((j.get("chart") or {}).get("result") or [None])[0]
+            if not res:
+                continue
+            ts = res.get("timestamp") or []
+            q = ((res.get("indicators") or {}).get("quote") or [{}])[0]
+            opens = q.get("open") or []
+            highs = q.get("high") or []
+            lows = q.get("low") or []
+            closes = q.get("close") or []
+            vols = q.get("volume") or []
+            bars = []
+            for i, t_val in enumerate(ts):
+                if t_val is None:
+                    continue
+                o = opens[i] if i < len(opens) else None
+                h = highs[i] if i < len(highs) else None
+                l = lows[i] if i < len(lows) else None
+                c_val = closes[i] if i < len(closes) else None
+                if None in (o, h, l, c_val):
+                    continue
+                v = vols[i] if i < len(vols) and vols[i] is not None else 0.0
+                bars.append({"t": int(t_val), "o": float(o), "h": float(h), "l": float(l), "c": float(c_val), "v": float(v)})
+            out = _agg_hourly_bars(bars, mult, count)
+            if out:
+                return {"ok": True, "type": period, "data": out, "src": "yahoo"}
+        except Exception as e:
+            print("[kline-yahoo-hourly] error:", code, ysym, period, e, file=sys.stderr)
+    return None
+
+
+def get_kline_hourly(code, period, count=160):
+    """多源小时线（4H/6H/8H）：
+    - A股/ETF/沪深指数：优先东财 60m，不可达时自动回退 Yahoo 60m；
+    - 美股/港股/全球指数/外盘期货/加密货币：直接走 Yahoo Finance v8 60m 聚合。
+    """
+    mult = _HOUR_MULTIPLIER.get(period)
+    if mult is None:
+        return None
+    secid = _em_secid(code)
+    if secid:
+        need = count * mult + 80
+        url = ("https://push2his.eastmoney.com/api/qt/stock/kline/get"
+               "?secid=%s&ut=fa5fd1943c7b386f172d6893dbfba10b"
+               "&fields1=f1,f2,f3,f4,f5,f6"
+               "&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61"
+               "&klt=60&fqt=1&end=20500101&lmt=%d" % (secid, need))
+        kl = []
+        for _attempt in range(2):
+            try:
+                j = fetch_json(url, timeout=8, pool=False)
+                kl = (j.get("data") or {}).get("klines") or []
+                if kl:
+                    break
+            except Exception as e:
+                print("[kline-hourly-em] error:", code, period, e, file=sys.stderr)
+        if kl:
+            bars = []
+            for row in kl:
+                p = str(row).split(",")
+                if len(p) < 6:
+                    continue
+                try:
+                    bars.append({
+                        "t": _em_dt_to_ts(p[0]),
+                        "o": float(p[1]), "h": float(p[3]), "l": float(p[2]), "c": float(p[4]),
+                        "v": float(p[5]),
+                    })
+                except Exception:
+                    continue
+            out = _agg_hourly_bars(bars, mult, count)
+            if out:
+                return {"ok": True, "type": period, "data": out, "src": "em"}
+    # 美股/港股/全球指数/期货 或 东财失败时：自动走 Yahoo Finance 60m
+    yh = _get_kline_yahoo_hourly(code, period, count)
+    if yh:
+        return yh
+    return None
 
 
 # ---------------------------------------------------------------- K线缓存
@@ -1989,7 +2077,7 @@ def get_kline(code, period="day", count=160):
         #    2026-10-07 实测东财 klt=60 对A股/美股全 RESET，小时线目前整体不可用；
         #    前端已把 4H/6H/8H 置灰，这里返回空数据 + note，让前端提示而不是显示错误周期。
         return {"ok": False, "type": period, "data": [],
-                "note": "小时线数据源暂不可用（东财 60分钟线不可达）"}
+                "note": "小时线数据源暂不可用（请稍后重试或切换日K）"}
     # 注：已移除 tickdb.ai（境外源，且高频下 429 限流会拖慢冷点击）作为 K线优先源；
     # 日/周/月 现直接走同花顺/东财/腾讯 国内源，冷点击也更省一个回退跳。
     market = classify(code)
@@ -5573,6 +5661,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if important_only:
                 news = [n for n in news if n.get("important")]
             self._send(200, {"ok": True, "data": news})
+        elif path == "/api/wire24":
+            force = qs.get("force", ["0"])[0] == "1"
+            self._send(200, get_wire24(force=force))
+        elif path == "/api/qr":
+            data_str = (qs.get("data", [""])[0] or "").strip()[:512]
+            png = get_qr_png(data_str)
+            if png:
+                self._send(200, png, ctype="image/png",
+                           extra={"Cache-Control": "public, max-age=86400"})
+            else:
+                self._send(404, b"", ctype="image/png")
         elif path == "/api/xnews":
             self._send(200, get_xnews())
         elif path == "/api/xaccounts":
@@ -5774,6 +5873,150 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError,
                 TimeoutError, OSError):
             self.close_connection = True
+
+
+_QR_CACHE = {}
+
+
+def get_qr_png(text):
+    """生成真实可扫码的二维码 PNG（通过同源代理避免 Canvas 跨域污染，内存缓存）。"""
+    if not text:
+        return None
+    hit = _QR_CACHE.get(text)
+    if hit:
+        return hit
+    url = "https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=6&format=png&data=" + urllib.parse.quote(text, safe="")
+    try:
+        raw = _fetch_raw(url, timeout=6, pool=False)
+        if raw and raw[:4] == b"\x89PNG":
+            if len(_QR_CACHE) > 200:
+                _QR_CACHE.clear()
+            _QR_CACHE[text] = raw
+            return raw
+    except Exception as e:
+        print("[qr] error:", e, file=sys.stderr)
+    return None
+
+
+_WIRE24_CACHE = {"t": 0.0, "data": None}
+_WIRE24_LOCK = threading.Lock()
+
+
+def _strip_html(s):
+    return re.sub(r"<[^>]+>", "", str(s or "")).replace("&nbsp;", " ").replace("&amp;", "&").strip()
+
+
+def get_wire24(force=False):
+    """7x24 小时全球财经实时快讯接收口（华尔街见闻 7x24 + 新浪财经 7x24 双源实时聚合）。"""
+    now = time.time()
+    with _WIRE24_LOCK:
+        if not force and _WIRE24_CACHE["data"] is not None and (now - _WIRE24_CACHE["t"]) < 15:
+            return _WIRE24_CACHE["data"]
+
+    items = []
+
+    def _fetch_wscn():
+        out = []
+        url = "https://api-one-wscn.awtmt.com/apiv1/content/lives?channel=global-channel&client=pc&limit=45"
+        try:
+            j = fetch_json(url, timeout=7, pool=False)
+            for it in ((j.get("data") or {}).get("items") or []):
+                ts = int(it.get("display_time") or 0)
+                text = _strip_html(it.get("content_text") or it.get("content") or "")
+                title = _strip_html(it.get("title") or "")
+                if not text and not title:
+                    continue
+                if not title:
+                    m = re.match(r"^【([^】]{2,60})】(.*)$", text)
+                    if m:
+                        title, text = m.group(1).strip(), m.group(2).strip()
+                lt = time.localtime(ts) if ts else time.localtime()
+                score = int(it.get("score") or 1)
+                tags = [str(c) for c in (it.get("channels") or []) if c][:3]
+                out.append({
+                    "id": "wscn_" + str(it.get("id") or ts),
+                    "ts": ts,
+                    "time": time.strftime("%H:%M:%S", lt),
+                    "date": time.strftime("%Y-%m-%d", lt),
+                    "title": title,
+                    "content": text,
+                    "source": "华尔街见闻",
+                    "srcKey": "wscn",
+                    "important": score >= 2,
+                    "tags": tags,
+                    "url": it.get("uri") or "https://wallstreetcn.com/live/global",
+                })
+        except Exception as e:
+            print("[wire24-wscn] error:", e, file=sys.stderr)
+        return out
+
+    def _fetch_sina():
+        out = []
+        url = "https://zhibo.sina.com.cn/api/zhibo/feed?page=1&page_size=45&zhibo_id=152&tag_id=0&dire=f&dpc=1&type=0"
+        try:
+            j = fetch_json(url, timeout=7, pool=False)
+            lst = (((j.get("result") or {}).get("data") or {}).get("feed") or {}).get("list") or []
+            for it in lst:
+                raw = _strip_html(it.get("rich_text") or "")
+                if not raw:
+                    continue
+                title, content = "", raw
+                m = re.match(r"^【([^】]{2,60})】(.*)$", raw)
+                if m:
+                    title, content = m.group(1).strip(), m.group(2).strip()
+                ct = str(it.get("create_time") or "")
+                ts = 0
+                try:
+                    ts = int(time.mktime(time.strptime(ct[:19], "%Y-%m-%d %H:%M:%S")))
+                except Exception:
+                    ts = int(time.time())
+                lt = time.localtime(ts) if ts else time.localtime()
+                tags = [str(t.get("name") or "") for t in (it.get("tag") or []) if isinstance(t, dict) and t.get("name")][:3]
+                imp = bool(it.get("is_focus")) or ("焦点" in tags) or ("重要" in tags) or ("突发" in raw[:12])
+                out.append({
+                    "id": "sina_" + str(it.get("id") or ts),
+                    "ts": ts,
+                    "time": time.strftime("%H:%M:%S", lt),
+                    "date": time.strftime("%Y-%m-%d", lt),
+                    "title": title,
+                    "content": content,
+                    "source": "新浪7×24",
+                    "srcKey": "sina",
+                    "important": imp,
+                    "tags": tags,
+                    "url": it.get("docurl") or "https://finance.sina.com.cn/7x24/",
+                })
+        except Exception as e:
+            print("[wire24-sina] error:", e, file=sys.stderr)
+        return out
+
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        f1 = ex.submit(_fetch_wscn)
+        f2 = ex.submit(_fetch_sina)
+        items.extend(f1.result() or [])
+        items.extend(f2.result() or [])
+
+    # 按时间倒序 + 内容前 28 字去重
+    items.sort(key=lambda x: x.get("ts", 0), reverse=True)
+    dedup, seen = [], set()
+    for it in items:
+        key = re.sub(r"\W+", "", (it.get("title") or "") + (it.get("content") or ""))[:24]
+        if key and key in seen:
+            continue
+        if key:
+            seen.add(key)
+        dedup.append(it)
+
+    res = {
+        "ok": True,
+        "updatedAt": time.strftime("%H:%M:%S"),
+        "count": len(dedup),
+        "data": dedup[:80],
+    }
+    with _WIRE24_LOCK:
+        _WIRE24_CACHE["t"] = time.time()
+        _WIRE24_CACHE["data"] = res
+    return res
 
 
 class Server(socketserver.ThreadingTCPServer):
